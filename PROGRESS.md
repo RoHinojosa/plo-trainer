@@ -2,22 +2,31 @@
 
 ## Where we stopped
 
-**Phase 0 (look and plan) is written and waiting for the owner's approval.** Nothing is built. Read `PLAN.md` (one page), `DECISIONS.md`, and `config.toml` (draft settings).
+**Phase 1 (foundations) is built and passing on branch `build/phase-1`, waiting for the owner's go-ahead.** Not merged to `main`. Nothing for Phase 2 has started.
+
+Try it:
+
+```bash
+cd ~/IdeaProjects/root/plo-trainer && git switch build/phase-1 && make install && make test
+```
+
+Expect 20 passed in about 15 seconds.
 
 ## What is done
 
-- Repo created at `~/IdeaProjects/root/plo-trainer`, local git only.
-- Reuse sources read; local model found and timed; CPU, memory, disk, Numba checked.
-- Tree probe written (`probes/tree_probe.py`); it does not reproduce the owner's tree sizes (see `PLAN.md` section 4).
+- Phase 0: plan approved, `config.toml` approved.
+- Phase 1: `plo/` package with cards, 16,432 hand classes, 4-card Omaha evaluator, heads-up equity (exact and sampled), preflop tree with limps at 30bb. Tests in `tests/`.
+- One departure from the brief: tree sizes are our own (`DECISIONS.md`, "action rules as built"), not 5,077 and 17,398.
 
 ## What is next (only after the owner says go)
 
-Phase 1: skeleton and `make test`, cards and the 16,432 hand classes, 4-card evaluator, equity, preflop tree with limps at 30bb.
+Phase 2: solve small games with known values (Kuhn, Leduc), then the 7-handed 30bb tree with limps. Needs a plan for terminal values (fold, all-in showdown, flop with realization table) and checkpointing.
 
 ## Open questions for the owner
 
-See the end of `PLAN.md`. None blocks Phase 1 if the owner accepts the stated picks.
+- Merge `build/phase-1` into `main`? (Local only.)
+- Delete `probes/tree_probe.py`, now superseded?
 
 ## Rules for a new session
 
-Follow the Phase list in the owner's brief. One phase at a time. Ask before deleting, pushing, spending money, or any solve over one hour. Check in with a shepherd session only if one exists for this repo; this session is that shepherd.
+Follow the Phase list in the owner's brief. One phase at a time. Ask before deleting, pushing, spending money, or any solve over one hour. This session is the shepherd for the repo; no other shepherd exists.

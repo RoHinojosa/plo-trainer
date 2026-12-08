@@ -1,0 +1,5 @@
+numpy
+numba
+
+[dev]
+pytest

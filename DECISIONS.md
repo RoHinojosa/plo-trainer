@@ -33,3 +33,23 @@ A counter built from the rules as written gives 5,504 decision points and 11,481
 ## 2026-12-08 — Trainer mistake allowance in bb (proposed)
 
 Same idea as the video poker slider, in big blinds: 0 to 0.5bb, default 0.05bb.
+
+## 2026-12-08 — Owner approved the Phase 0 plan and settings
+
+All four picks stand: our code defines the action rules, limps as proposed, `qwen3:30b` with no download, mistake allowance 0 to 0.5bb default 0.05bb. `config.toml` is the approved settings file.
+
+## 2026-12-08 — The action rules as built (Phase 1)
+
+Implemented in `plo/tree.py`, which is the single source of truth:
+1. Seats act UTG, MP, HJ, CO, BTN, SB, BB. Blinds 0.5 / 1, no ante, no rake. Blinds have not "acted" yet, so the big blind gets an option after limps.
+2. Actions: fold, call, pot raise. Unraised, a call is a limp (the big blind "checks"). Limps need `limps = true`; the small blind completing needs `sb_may_complete`.
+3. Pot raise goes to: current bet + pot + the raiser's call amount. 3.5, then 12, then 37.5 at 100bb. Matches the owner's table.
+4. A raise to 60% of the stack or more (or past the stack) is an all-in. Nobody gets an all-in option otherwise.
+5. After a raise, at most 2 players may call it, counted afresh after each raise. A capped player can fold or raise, or call if the call is all-in. Limps do not count toward the cap.
+6. A decision point is a node where the player to act has 2 or more actions. The betting ends when everyone left has acted and matched the bet; two or more players left means a flop.
+
+Sizes under these rules (tests pin them): 30bb with limps 24,440 decision points and 50,994 actions (6.7 GB at two 4-byte numbers per hand per action); 30bb without limps 5,504 and 11,481; 100bb without limps 18,527 and 39,012. The owner's 5,077 / 17,398 are not matched; the cause stays unknown. `probes/tree_probe.py` is now superseded by `plo/tree.py` and gives the same numbers; delete it when the owner says so.
+
+## 2026-12-08 — Equity checks use fixed seeds and one million samples
+
+Sampled equity must be within 0.2 points of exact enumeration. One million random runouts has a standard error of at most 0.05 points, so the test is stable, and seeds are fixed so it never flakes.
