@@ -5,7 +5,7 @@ Anything beyond the current phase goes here. Newest at the bottom of each sectio
 ## Preflop
 
 - **7-handed.** Set `seats` back to the 7-seat list in `config.toml` (it is in a comment there). The tree and its tests already work; 30bb with limps is about 6.7 GB. Needs its own solve and its own check against public ranges.
-- **Limps at 100bb.** About 30 GB at 100bb, too big for 30 GB of RAM. Needs a smaller tree or grouped hands. (Limps at 30bb are already in; see `DECISIONS.md`.)
+- **Limps at 100bb.** About 30 GB 7-handed, too big for 30 GB of RAM. 6-handed it may fit; measure the tree in Phase 4 before deciding. (Limps at 30bb are already in; see `DECISIONS.md`.)
 - Other raise sizes than pot.
 
 ## Postflop
