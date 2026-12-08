@@ -10,12 +10,13 @@ Try it:
 cd ~/IdeaProjects/root/plo-trainer && git switch build/phase-1 && make install && make test
 ```
 
-Expect 20 passed in about 15 seconds.
+Expect 25 passed in about 10 seconds.
 
 ## What is done
 
 - Phase 0: plan approved, `config.toml` approved.
 - Phase 1: `plo/` package with cards, 16,432 hand classes, 4-card Omaha evaluator, heads-up equity (exact and sampled), preflop tree with limps at 30bb. Tests in `tests/`.
+- Switched to 6-handed (UTG, HJ, CO, BTN, SB, BB) at the owner's request; 7-handed is a config change, see `LATER.md`.
 - One departure from the brief: tree sizes are our own (`DECISIONS.md`, "action rules as built"), not 5,077 and 17,398.
 
 ## What is next (only after the owner says go)

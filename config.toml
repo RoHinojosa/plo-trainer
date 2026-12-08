@@ -2,7 +2,8 @@
 # Change stack_bb to 100 to solve the other depth; nothing else in the code changes.
 
 [game]
-seats = ["UTG", "MP", "HJ", "CO", "BTN", "SB", "BB"]
+# 6-handed for now. 7-handed (LATER.md) is: ["UTG", "MP", "HJ", "CO", "BTN", "SB", "BB"]
+seats = ["UTG", "HJ", "CO", "BTN", "SB", "BB"]
 small_blind = 0.5
 big_blind = 1.0
 ante = 0.0

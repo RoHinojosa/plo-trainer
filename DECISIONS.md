@@ -53,3 +53,15 @@ Sizes under these rules (tests pin them): 30bb with limps 24,440 decision points
 ## 2026-12-08 — Equity checks use fixed seeds and one million samples
 
 Sampled equity must be within 0.2 points of exact enumeration. One million random runouts has a standard error of at most 0.05 points, so the test is stable, and seeds are fixed so it never flakes.
+
+## 2026-12-08 — 6-handed first, 7-handed later (owner request)
+
+Seats are now UTG, HJ, CO, BTN, SB, BB (`config.toml`). Everything else in the action rules is unchanged, and the tree code works for any number of seats, so 7-handed is a one-line config change; its tests stay in `tests/test_tree.py`. Sizes under our rules, with the memory at two 4-byte numbers per hand per action:
+
+| | Decision points | Decision-actions | Memory |
+|---|---|---|---|
+| 6-handed 30bb with limps | 7,482 | 15,933 | about 2.1 GB |
+| 6-handed 30bb without limps | 2,052 | 4,356 | about 0.6 GB |
+| 6-handed 100bb without limps | 6,208 | 13,333 | about 1.8 GB |
+
+The earlier 7-handed figures (24,440 with limps at 30bb, and so on) still hold if seats are set back. The owner's 7-handed 5,077 / 17,398 remain unmatched. Limps at 100bb 6-handed would be roughly 6 GB or more, so they may fit; revisit in Phase 4 rather than assume. Public chart comparisons in Phase 2 must use 6-max sources.
