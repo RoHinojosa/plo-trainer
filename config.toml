@@ -1,0 +1,25 @@
+# PLO Trainer settings. Draft for owner approval (Phase 0).
+# Change stack_bb to 100 to solve the other depth; nothing else in the code changes.
+
+[game]
+seats = ["UTG", "MP", "HJ", "CO", "BTN", "SB", "BB"]
+small_blind = 0.5
+big_blind = 1.0
+ante = 0.0
+rake = 0.0
+stack_bb = 30            # 30 first, 100 in Phase 4
+
+[actions]
+raise = "pot"            # pot-sized raise only
+all_in_at_stack_fraction = 0.6   # a raise using this share of the stack or more becomes all-in
+max_callers_per_raise = 2
+limps = true             # on at 30bb now; at 100bb stays off until LATER.md
+sb_may_complete = true
+limps_count_toward_cap = false
+
+[trainer]
+mistake_allowance_bb = 0.05   # default; slider runs 0 to 0.5
+
+[local_model]
+url = "http://127.0.0.1:11434"
+model = "qwen3:30b"
