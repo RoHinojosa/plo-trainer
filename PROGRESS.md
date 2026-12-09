@@ -24,12 +24,12 @@ The two solution folders in `data/` are not in git (about 2 GB each). To make ne
 ## What is done
 
 - Phase 0 and 1: plan, config, cards, 16,432 hand classes, 4-card evaluator, equity, tree with limps. Switched to 6-handed at the owner's request.
-- Phase 2: one solver kernel (`plo/kernel.py`) proven on Kuhn and Leduc, then run on the real tree. Two seeds (816M and 970M deals) agree within 0.8 points; ranges widen UTG to BTN. Measured gain from deviating: 1.9 to 3.4 bb/100 per seat, so the fine mixing is not settled. Report compares with three public sources.
+- Phase 2: one solver kernel (`plo/kernel.py`) proven on Kuhn and Leduc, then run on the real tree. Two seeds (2.5B and 2.7B deals, after the extra 80 minutes the owner approved) agree within 0.2 points; ranges widen UTG to BTN. Measured gain from deviating: 0.8 bb/100 at UTG, 0.5 at HJ, about zero for the other seats (was 1.9 to 3.4 after 30 minutes). Report compares with three public sources.
 
 ## Open items for the owner
 
-- **More solving?** 80 more minutes (40 per seed) would tighten the mixing. It would break the "ask before a solve over one hour" rule, so I did not start it. Opening ranges would barely move.
-- **Limps look too common** (UTG 11.5% vs under 0.5% in one public source). Cause is probably the guessed flop values, not fixable before Phase 5. Do we keep limps in the trainer's first 48 spots? My pick: yes, but flag them as "v0 estimate, least trusted".
+- **Faster solving method?** The owner asked whether this is the fastest route to equilibrium. It is not: linear weighting of the average strategy (and a few other standard changes) would likely converge faster. See `DECISIONS.md`, newest entry. My pick: a 10-minute comparison trial before Phase 3.
+- **Limps look too common** (UTG 7.3% after the longer solve, down from 11.5%, vs under 0.5% in one public source). Part of it was under-solving; the rest is probably the guessed flop values, not fixable before Phase 5. Do we keep limps in the trainer's first 48 spots? My pick: yes, but flag them as "v0 estimate, least trusted".
 - **Local model.** `qwen3:30b` thinks aloud and failed the 18-of-20 test on log summaries. Phase 3's per-hand "why" lines and the leak report need a different setup. My pick: when we reach Phase 3, try the model's thinking switch via a different Ollama call or ask to download a smaller model.
 - Merge `build/phase-2` into `main`? Delete `probes/tree_probe.py`?
 
