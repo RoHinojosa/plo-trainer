@@ -63,3 +63,16 @@ Repo skeleton with `make test`. Cards and suit merging (16,432 classes). The 4-c
 3. **Local model:** keep `qwen3:30b`, write "why" lines per hand type, no download unless it proves too slow? *My pick: yes.*
 4. **Mistake allowance:** the trainer's slider runs from 0 to 0.5bb, default 0.05bb. OK? *My pick: yes.*
 5. **Config:** `config.toml` in the repo root, drafted. Please confirm it.
+
+---
+
+# Revised plan (owner, 2026-12-09)
+
+The current result is a **preflop-only solver with a heuristic flop value**, not a GTO solution, and must never be described as one. Work now goes in this order; the 30bb preflop game stays as the benchmark throughout. No more billion-deal solves until step 2 is done.
+
+1. **Stabilize the solver.** Benchmark regret matching+ against signed-regret MCCFR; investigate own-reach-weighted average-strategy accumulation; quantify lost updates from multithreading; keep the Kuhn and Leduc regression tests. Ground truth comes from small games where exploitability can be computed exactly, including a three-player game.
+2. **Improve validation.** A genuine iterative unilateral best response per seat; the one-step policy improvement is never called exploitability; investigate rarely reached information sets; every seat reported with independent validation deals and confidence intervals; lower bounds and best-response estimates kept clearly apart.
+3. **Trustworthy preflop baseline.** Document exactly what is and is not solved.
+4. **Plan the postflop solver.** A genuine multiway flop solver with real betting decisions and sampled turn/river runouts, grown in steps.
+
+Trainer requirement for when it resumes: every figure is labelled as one of **solved game theory**, **approximated game theory**, **estimated EV**, or **statistical confidence**. The Phase 3 trainer on `build/phase-3` is parked, not merged.

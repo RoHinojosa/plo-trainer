@@ -123,3 +123,7 @@ The owner asked nine implementation questions; answers are in `reports/solver_au
 - The deviation measure depends strongly on its training budget. "At most 0.83 bb/100" (20M training deals) was an understatement; with 40M it is 1.3 to 2.1 per seat, and CO is 3.7 with 80M. It is one policy-improvement step, a lower bound, not a best response.
 - Choices that are untested on the six-max tree: regret matching+ (flooring every sampled update) instead of signed regrets, and simple visit-weighted averaging.
 Spot titles on the page are now plain words ("You are CO, UTG raised"); stored spot keys are unchanged.
+
+## 2026-12-09: priorities changed by the owner
+
+See PLAN.md, "Revised plan". The trainer (Phase 3) is parked on `build/phase-3`. Stabilization work happens on `build/stabilize-solver`, cut from it. The words "GTO" and "equilibrium" are not used for current results; the model is preflop-only with a heuristic flop value.
