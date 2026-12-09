@@ -24,7 +24,11 @@ The two solution folders in `data/` are not in git (about 2 GB each). To make ne
 ## What is done
 
 - Phase 0 and 1: plan, config, cards, 16,432 hand classes, 4-card evaluator, equity, tree with limps. Switched to 6-handed at the owner's request.
-- Phase 2: one solver kernel (`plo/kernel.py`) proven on Kuhn and Leduc, then run on the real tree. Two seeds (2.5B and 2.7B deals, after the extra 80 minutes the owner approved) agree within 0.2 points; ranges widen UTG to BTN. Measured gain from deviating: 0.8 bb/100 at UTG, 0.5 at HJ, about zero for the other seats (was 1.9 to 3.4 after 30 minutes). Report compares with three public sources.
+- Phase 2: one solver kernel (`plo/kernel.py`) proven on Kuhn and Leduc, then run on the real tree. Two seeds (2.5B and 2.7B deals, after the extra 80 minutes the owner approved) agree within 0.2 points; ranges widen UTG to BTN. Measured gain from deviating, corrected 2026-12-09: 1.2 to 2.1 bb/100 per seat with a 40M-deal probe, up to 3.7 (CO) with 80M; these are lower bounds, not a best response. The earlier "at most 0.8" used a weaker probe. Full details in `reports/solver_audit.md`. Report compares with three public sources.
+
+## Phase 3 state
+
+Trainer built on branch `build/phase-3`: `make trainer`, then open http://127.0.0.1:8000. Needs `data/trainer.npz`, made by `.venv/bin/python -m plo.export data/trial-s1 data/trial-s2` (about 35 minutes). History goes to `data/history.sqlite`. Not yet played by the owner (done-when: 100 hands, totals match SQL, worth using daily).
 
 ## Open items for the owner
 

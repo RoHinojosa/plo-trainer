@@ -60,23 +60,21 @@ def spots(flat, seats, small_blind=0.5, big_blind=1.0):
     blinds[n - 2], blinds[n - 1] = small_blind, big_blind
     out = []
 
-    def add(group, hero, path, title):
+    def add(group, hero, path, key, title):
         history, pot, bet, invested = _describe(flat, seats, blinds, path)
         node = flat.paths[path]
         first, k = flat.node_first[node], flat.node_nact[node]
-        out.append(Spot(f"{group}:{title.split(':')[0]}", group, hero, node, path, title, history, pot,
+        out.append(Spot(f"{group}:{key}", group, hero, node, path, title, history, pot,
                         bet - invested[hero], tuple(flat.labels[first:first + k])))
 
     for h in range(n - 1):
-        add("open", h, ("fold",) * h, f"{seats[h]}: everyone folds to you")
+        add("open", h, ("fold",) * h, seats[h], f"You are {seats[h]}, everyone folds to you")
     for o in range(n - 1):
         open_path = ("fold",) * o
         open_label = _raise_label(flat, open_path)
         for d in range(o + 1, n):
             path = open_path + (open_label,) + ("fold",) * (d - o - 1)
-            add("vs_open", d, path, f"{seats[o]}>{seats[d]}: {seats[o]} raised, you are {seats[d]}")
-            if d < n:
-                three = path + (_raise_label(flat, path),)
-                back = three + ("fold",) * (n - 1 - d)
-                add("vs_3bet", o, back, f"{seats[o]}>{seats[d]}: you are {seats[o]}, {seats[d]} 3-bet")
+            add("vs_open", d, path, f"{seats[o]}>{seats[d]}", f"You are {seats[d]}, {seats[o]} raised")
+            back = path + (_raise_label(flat, path),) + ("fold",) * (n - 1 - d)
+            add("vs_3bet", o, back, f"{seats[o]}>{seats[d]}", f"You are {seats[o]}, you raised and {seats[d]} 3-bet")
     return out

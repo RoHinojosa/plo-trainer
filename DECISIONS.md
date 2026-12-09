@@ -116,3 +116,10 @@ Decision: linear is now the default average (`Solver.linear`); the plain one is 
 - **"More of what I get wrong".** Spots are drawn more often the more EV you gave up there (up to five times the weight), and 30% of the time a hand you missed in that spot comes back.
 - **History.** `data/history.sqlite`, table `answers`: time, stack depth, spot, hand shown, hand class, choice, EV lost, correct, allowance used. Back this file up; it is the only copy and `data/` is outside git.
 - **Words on the page come from templates, not the language model.** The one-line why is a hand description worked out by code (suits, pairs, connection, ace-suited) plus the solution's mix and the EV given up. The weekly leak list is the top spots by EV given up in the last 7 days, from SQL. The model is not used because the same `qwen3:30b` setup failed a much simpler job (0 of 9 usable), so I did not spend time on a 20-example trial for these two jobs. Left as an open item: pick a model setup the owner is happy to download.
+
+## 2026-12-09: solver audit and a correction
+
+The owner asked nine implementation questions; answers are in `reports/solver_audit.md`. Two things changed in our understanding:
+- The deviation measure depends strongly on its training budget. "At most 0.83 bb/100" (20M training deals) was an understatement; with 40M it is 1.3 to 2.1 per seat, and CO is 3.7 with 80M. It is one policy-improvement step, a lower bound, not a best response.
+- Choices that are untested on the six-max tree: regret matching+ (flooring every sampled update) instead of signed regrets, and simple visit-weighted averaging.
+Spot titles on the page are now plain words ("You are CO, UTG raised"); stored spot keys are unchanged.
