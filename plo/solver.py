@@ -21,6 +21,8 @@ class Solver:
         self.flat, self.game, self.val, self.seed = flat, game, val, seed
         self.regret = np.zeros((flat.n_actions, flat.n_columns), np.float32)
         self.strat = np.zeros((flat.n_actions, flat.n_columns), np.float32)
+        self.strat_lin = np.zeros_like(self.strat)    # same average, later batches weighted more (batch number)
+        self.linear = True                        # which average() returns; old folders without strat_lin.npy load as plain
         self.iterations = 0                       # deals completed (each deal walks once per player)
         self.batches = 0
         self.ctab = class_table() if game == kernel.OMAHA else np.zeros(1, np.int16)
@@ -29,7 +31,7 @@ class Solver:
         per = max(1, deals // chunks)
         base = self.seed * 1_000_000 + self.batches * 1_000
         kernel.run(self.game, self.flat.n_players, self.flat.tree_arrays(), self.val,
-                   self.regret, self.strat, self.ctab, chunks, per, base)
+                   self.regret, self.strat, self.strat_lin, float(self.batches + 1), self.ctab, chunks, per, base)
         self.iterations += per * chunks
         self.batches += 1
 
@@ -38,7 +40,7 @@ class Solver:
         out = np.zeros_like(self.strat)
         for node in range(len(self.flat.node_nact)):
             a, n = self.flat.node_first[node], self.flat.node_nact[node]
-            block = self.strat[a:a + n]
+            block = (self.strat_lin if self.linear else self.strat)[a:a + n]
             total = block.sum(axis=0)
             seen = total > 0
             out[a:a + n, seen] = block[:, seen] / total[seen]
@@ -50,6 +52,7 @@ class Solver:
         folder.mkdir(parents=True, exist_ok=True)
         np.save(folder / "regret.npy", self.regret)
         np.save(folder / "strat.npy", self.strat)
+        np.save(folder / "strat_lin.npy", self.strat_lin)
         meta = dict(version=VERSION, iterations=self.iterations, batches=self.batches,
                     seed=self.seed, settings=settings)
         (folder / "meta.json").write_text(json.dumps(meta, indent=1))
@@ -58,6 +61,9 @@ class Solver:
         folder = Path(folder)
         self.regret = np.load(folder / "regret.npy")
         self.strat = np.load(folder / "strat.npy")
+        lin = folder / "strat_lin.npy"
+        self.strat_lin = np.load(lin) if lin.exists() else np.zeros_like(self.strat)
+        self.linear = lin.exists()
         meta = json.loads((folder / "meta.json").read_text())
         self.iterations, self.batches = meta["iterations"], meta["batches"]
         return meta

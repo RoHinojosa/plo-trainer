@@ -59,3 +59,12 @@ def test_deviation_gain_is_big_for_a_bad_strategy_and_small_for_a_solved_one(kuh
     good, err = deviation_gain(kuhn, 1, 400_000, 400_000, chunks=8)
     assert bad > 5                      # bb per 100 hands: the uniform player is easy to beat
     assert good < max(1.0, 4 * err)
+
+
+def test_kuhn_with_the_plain_average_still_solves_too(kuhn):
+    kuhn.linear = False
+    try:
+        value = smallgames.exact_value(kuhn.flat, averaged(kuhn), smallgames.kuhn_deals)
+    finally:
+        kuhn.linear = True
+    assert value == pytest.approx(smallgames.KUHN_VALUE, abs=0.003)

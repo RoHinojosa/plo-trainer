@@ -12,7 +12,7 @@ Try it (all commands from `~/IdeaProjects/root/plo-trainer`):
 git switch build/phase-2 && make install && make test
 ```
 
-Expect 32 passed in about 30 seconds (includes Kuhn and Leduc through the real solver).
+Expect 32 passed (33 on `build/linear-averaging`) in about 30 seconds (includes Kuhn and Leduc through the real solver).
 
 ```bash
 .venv/bin/python -m plo.check data/trial-s1 data/trial-s2
@@ -28,7 +28,7 @@ The two solution folders in `data/` are not in git (about 2 GB each). To make ne
 
 ## Open items for the owner
 
-- **Faster solving method?** The owner asked whether this is the fastest route to equilibrium. It is not: linear weighting of the average strategy (and a few other standard changes) would likely converge faster. See `DECISIONS.md`, newest entry. My pick: a 10-minute comparison trial before Phase 3.
+- **Faster averaging is built and tested** on branch `build/linear-averaging` (cut from `build/phase-2`): about half the gain-by-deviating at the same number of deals (mean 6.8 to 3.6 bb/100 after 10 minutes). Needs a merge decision. For Phase 3, solve a fresh folder with it for a longer time (owner OK needed if over an hour).
 - **Limps look too common** (UTG 7.3% after the longer solve, down from 11.5%, vs under 0.5% in one public source). Part of it was under-solving; the rest is probably the guessed flop values, not fixable before Phase 5. Do we keep limps in the trainer's first 48 spots? My pick: yes, but flag them as "v0 estimate, least trusted".
 - **Local model.** `qwen3:30b` thinks aloud and failed the 18-of-20 test on log summaries. Phase 3's per-hand "why" lines and the leak report need a different setup. My pick: when we reach Phase 3, try the model's thinking switch via a different Ollama call or ask to download a smaller model.
 - Merge `build/phase-2` into `main`? Delete `probes/tree_probe.py`?

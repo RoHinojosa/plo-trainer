@@ -125,7 +125,7 @@ def _strategy(sig, regret, off, nact, c):
 
 
 @njit  # not cached: numba's cache mishandles recursive functions
-def walk(node, trav, cls, cls2, scores, eq, tree, val, regret, strat):
+def walk(node, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w):
     node_player, node_first, node_nact, node_use2, act_child, term_kind, term_pot, term_inv, term_live = tree
     nact = node_nact[node]
     if nact == 0:                                       # never true; gives recursion a base case
@@ -141,7 +141,7 @@ def walk(node, trav, cls, cls2, scores, eq, tree, val, regret, strat):
         for j in range(nact):
             ch = act_child[off + j]
             if ch >= 0:
-                vals[j] = walk(ch, trav, cls, cls2, scores, eq, tree, val, regret, strat)
+                vals[j] = walk(ch, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w)
             else:
                 vals[j] = terminal_value(-ch - 1, trav, cls, scores, eq, term_kind, term_pot,
                                          term_inv, term_live, val)
@@ -152,6 +152,7 @@ def walk(node, trav, cls, cls2, scores, eq, tree, val, regret, strat):
         return v
     for j in range(nact):
         strat[off + j, c] += sig[j]
+        strat_lin[off + j, c] += w * sig[j]
     u = np.random.random()
     j = 0
     acc = sig[0]
@@ -160,12 +161,12 @@ def walk(node, trav, cls, cls2, scores, eq, tree, val, regret, strat):
         acc += sig[j]
     ch = act_child[off + j]
     if ch >= 0:
-        return walk(ch, trav, cls, cls2, scores, eq, tree, val, regret, strat)
+        return walk(ch, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w)
     return terminal_value(-ch - 1, trav, cls, scores, eq, term_kind, term_pot, term_inv, term_live, val)
 
 
 @njit(parallel=True)
-def run(game, n, tree, val, regret, strat, ctab, chunks, iters, base_seed):
+def run(game, n, tree, val, regret, strat, strat_lin, w, ctab, chunks, iters, base_seed):
     K = val[0]
     for ch in prange(chunks):
         np.random.seed(base_seed + ch)
@@ -179,7 +180,7 @@ def run(game, n, tree, val, regret, strat, ctab, chunks, iters, base_seed):
         for _ in range(iters):
             deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp)
             for trav in range(n):
-                walk(0, trav, cls, cls2, scores, eq, tree, val, regret, strat)
+                walk(0, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w)
 
 
 # ---- measuring how much one player could gain by deviating (a lower bound on exploitability) ----
