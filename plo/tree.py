@@ -23,6 +23,9 @@ class Node:
     pot: float = 0.0
     live: tuple = ()                    # seats still in the hand
     kind: str = "decision"              # "decision", "fold-win" or "flop" (betting is over, 2+ live)
+    invested: tuple = ()                # chips each seat has put in, at this node
+    final: bool = False                 # flop/showdown ending with no betting left (an all-in)
+    round: int = 0                      # betting round; only the small test games use more than 0
 
 
 def build(cfg: Config):
@@ -35,13 +38,14 @@ def build(cfg: Config):
         live = tuple(i for i in range(n) if not folded[i])
         pot = sum(inv)
         if len(live) == 1:
-            return Node(pot=pot, live=live, kind="fold-win")
+            return Node(pot=pot, live=live, kind="fold-win", invested=tuple(inv))
         for k in range(n):
             i = (pos + k) % n
             if not folded[i] and not allin[i] and (not acted[i] or inv[i] < bet):
                 break
         else:
-            return Node(pot=pot, live=live, kind="flop")
+            can_bet = sum(1 for j in live if not allin[j])
+            return Node(pot=pot, live=live, kind="flop", invested=tuple(inv), final=can_bet <= 1)
 
         owe = bet - inv[i]
         options = []                     # (label, kind)

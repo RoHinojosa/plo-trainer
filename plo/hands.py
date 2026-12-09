@@ -26,6 +26,17 @@ def classes():
     return reps.astype(np.int8), weights
 
 
+@cache
+def class_table():
+    """Class index of every four cards, looked up by the sorted cards: ((c0*52+c1)*52+c2)*52+c3."""
+    hands = np.array(list(itertools.combinations(range(52), 4)), dtype=np.int64)
+    keys = np.unique(_keys(hands))
+    table = np.zeros(52**4, dtype=np.int16)
+    index = ((hands[:, 0] * 52 + hands[:, 1]) * 52 + hands[:, 2]) * 52 + hands[:, 3]
+    table[index] = np.searchsorted(keys, _keys(hands))
+    return table
+
+
 def class_of(cards):
     """Class index of any four cards."""
     key = _keys(np.array([cards], dtype=np.int64))[0]

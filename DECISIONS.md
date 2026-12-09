@@ -65,3 +65,28 @@ Seats are now UTG, HJ, CO, BTN, SB, BB (`config.toml`). Everything else in the a
 | 6-handed 100bb without limps | 6,208 | 13,333 | about 1.8 GB |
 
 The earlier 7-handed figures (24,440 with limps at 30bb, and so on) still hold if seats are set back. The owner's 7-handed 5,077 / 17,398 remain unmatched. Limps at 100bb 6-handed would be roughly 6 GB or more, so they may fit; revisit in Phase 4 rather than assume. Public chart comparisons in Phase 2 must use 6-max sources.
+
+## 2026-12-08 — Phase 2 solver: external-sampling MCCFR, one kernel for every game
+
+`plo/kernel.py` is the only solver. Each iteration deals every seat a hand plus 4 random boards; then for each seat in turn that seat tries every action while the others each play one action drawn from their current strategy. Regrets are floored at zero (regret matching+); the average strategy is added up at the other seats' nodes. Threads share the tables without locks. Tables are 32-bit floats: one regret and one strategy-sum number per hand class per action (2.1 GB for the 6-handed 30bb tree with limps). Speed about 650,000 deals per second on the 24 cores (each deal walks the tree once per seat).
+Kuhn and Leduc run through the same kernel (Leduc's public card is dealt up front, and round-2 spots use a second class array), so the small-game checks test the real code. Not cached by numba: its cache mishandles recursive functions (we saw a crash).
+
+## 2026-12-08 — Flop value v0 (the main risk, stated plainly)
+
+A pot that reaches the flop pays each live seat its share of the pot: raw equity (averaged over 4 random boards per deal) times a realization factor, normalized so the pot is paid out exactly. Pots where nobody can bet any more (an all-in) use raw equity, factor 1. Otherwise the factor comes from `[realization.30]` in `config.toml`: in position vs out of position (in position = the last seat to act after the flop among those still in), and three tiers of "chance of making the nuts". The tier is from `plo/realization.py`: how often a hand class is in the top 1% of possible hands on 400 random boards, split into thirds by number of hands. The effect fades to nothing when stacks left are small against the pot (full strength at 3.5 pots behind, as at 30bb after a single raise). **The table values are guesses**, chosen to look sensible (out of position 0.80 to 1.05, in position 0.95 to 1.15). Everything the solver says about limping, defending, and multiway pots depends on them. Phase 5 replaces them.
+
+## 2026-12-08 — How "error" is measured
+
+No equilibrium guarantee with 3+ players. Reported instead: for each seat, the gain per 100 hands from switching to the action that looked best against the others' average play (chosen on 20M deals, scored on 20M fresh deals), `deviation_gain` in `plo/solver.py`. It is a lower bound on the most the seat could gain. Seed 1 after 816M deals: 1.9 to 3.4 bb/100, standard error 0.12. The unit test checks it reads large for a bad Kuhn strategy and near zero for a solved one.
+
+## 2026-12-08 — Two seeds agree; run length
+
+Seeds 1 and 2 (816M and 970M deals, about 30 minutes each) agree within 0.8 points on every seat for raise and for raise-plus-limp. I stopped there rather than run longer: a further 80 minutes of solving would be over the one-hour rule and the owner has not been asked. More deals would tighten the finer mixing (the 2 to 3 bb/100 above), not the opening ranges.
+
+## 2026-12-08 — Public figures are a loose bracket
+
+Three free pages with percentages; two look like model output, one is coach advice; none is rake-free 30bb exact solver output. Raise-first-in matches the one solver-like source at 30bb (interpolated) within 1 point. Gaps over 5 points (limping, blind defence) are explained, not fixed, in `reports/phase2.md`.
+
+## 2026-12-08 — Local model: log summaries fail the 18-of-20 test, so they are done another way
+
+`qwen3:30b` through Ollama ignores both the "no thinking" request flag and "/no_think": it writes its reasoning into the answer, and a one-line "say hello" took 45 seconds. On the job "summarize a solver log" I stopped after 9 of 20 examples: none gave a short direct answer (all started thinking aloud and ran out of room before the final line), so 18 usable was already out of reach. (The first version of the checker wrongly counted rambling as usable because the rambling contained numbers from the log; the shipped checker now requires a short direct answer.) Decision: no model for log summaries. The solver already prints one line per batch and saves `meta.json`; read those. The other jobs (per-hand "why" lines, leak report) are Phase 3 and will each be tried on 20 examples first; with this model they will likely need a different setup (a smaller model, or another way to switch thinking off), which is a question for the owner then. `tools/local.py` stays as the one doorway, with the number-grounding check.

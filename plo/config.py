@@ -17,12 +17,16 @@ class Config:
     limps: bool
     sb_may_complete: bool
     limps_count_toward_cap: bool
+    spr_reference: float
+    realization: tuple          # (out of position row, in position row), each (low, mid, high)
 
 
 def load(path=DEFAULT_PATH, **overrides):
     with open(path, "rb") as f:
         raw = tomllib.load(f)
     g, a = raw["game"], raw["actions"]
+    depth = str(int(overrides.get("stack_bb", g["stack_bb"])))
+    table = raw["realization"].get(depth)
     values = dict(
         seats=tuple(g["seats"]),
         small_blind=g["small_blind"],
@@ -33,6 +37,8 @@ def load(path=DEFAULT_PATH, **overrides):
         limps=a["limps"],
         sb_may_complete=a["sb_may_complete"],
         limps_count_toward_cap=a["limps_count_toward_cap"],
+        spr_reference=raw["realization"]["spr_reference"],
+        realization=None if table is None else (tuple(table["oop"]), tuple(table["ip"])),
     )
     values.update(overrides)
     return Config(**values)

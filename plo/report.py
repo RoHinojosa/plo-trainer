@@ -1,0 +1,54 @@
+"""Read a solved checkpoint: opening and 3-bet percentages by seat.
+
+    .venv/bin/python -m plo.report data/run-30-s1
+"""
+import sys
+
+import numpy as np
+
+from plo import config, solver
+from plo.hands import classes
+
+
+def action_shares(flat, avg, weights, path):
+    """Share of hands that fold / call (or limp) / raise at the node reached by `path` (class-weighted)."""
+    node = flat.paths[path]
+    first, n = flat.node_first[node], flat.node_nact[node]
+    share = {"fold": 0.0, "call": 0.0, "raise": 0.0}
+    for j in range(n):
+        label = flat.labels[first + j]
+        key = "fold" if label == "fold" else "raise" if label.startswith(("raise", "all-in")) else "call"
+        share[key] += float((avg[first + j] * weights).sum() / weights.sum())
+    return share
+
+
+def tables(s, seats):
+    avg, weights = s.average(), classes()[1].astype(np.float64)
+    open_label = next(l for l in s.flat.labels[:4] if l.startswith("raise"))
+    rfi = {seat: action_shares(s.flat, avg, weights, ("fold",) * i)
+           for i, seat in enumerate(seats[:-1])}
+    vs_open = {}
+    for o in range(len(seats) - 1):
+        for d in range(o + 1, len(seats)):
+            path = ("fold",) * o + (open_label,) + ("fold",) * (d - o - 1)
+            if path in s.flat.paths:
+                vs_open[(seats[o], seats[d])] = action_shares(s.flat, avg, weights, path)
+    return rfi, vs_open
+
+
+def main(folder):
+    cfg = config.load()
+    s = solver.preflop(cfg)
+    meta = s.load(folder)
+    print(f"{folder}: {meta['iterations']:,} deals, seed {meta['seed']}, version {meta['version']} (v0 estimate)")
+    rfi, vs_open = tables(s, cfg.seats)
+    print("\nFirst in (everyone folded to the seat): raise %, limp %")
+    for seat, sh in rfi.items():
+        print(f"  {seat:4s} raise {sh['raise']*100:5.1f}  limp {sh['call']*100:5.1f}")
+    print("\n3-bet % when a seat faces the first raise with only folds in between")
+    for (o, d), sh in vs_open.items():
+        print(f"  {d:4s} vs {o:4s} open: 3-bet {sh['raise']*100:5.1f}  call {sh['call']*100:5.1f}  fold {sh['fold']*100:5.1f}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

@@ -1,0 +1,123 @@
+"""Runs the kernel on a flat tree, keeps the tables, saves and resumes checkpoints."""
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+
+from plo import kernel
+from plo.config import Config
+from plo.flat import Flat, flatten
+from plo.hands import class_table
+from plo.realization import nut_tiers
+from plo.tree import build
+
+VERSION = "v0"
+CHUNKS = 96            # work units per batch; the thread pool picks them up
+
+
+class Solver:
+    def __init__(self, flat: Flat, game, val, seed=1):
+        self.flat, self.game, self.val, self.seed = flat, game, val, seed
+        self.regret = np.zeros((flat.n_actions, flat.n_columns), np.float32)
+        self.strat = np.zeros((flat.n_actions, flat.n_columns), np.float32)
+        self.iterations = 0                       # deals completed (each deal walks once per player)
+        self.batches = 0
+        self.ctab = class_table() if game == kernel.OMAHA else np.zeros(1, np.int16)
+
+    def run(self, deals, chunks=CHUNKS):
+        per = max(1, deals // chunks)
+        base = self.seed * 1_000_000 + self.batches * 1_000
+        kernel.run(self.game, self.flat.n_players, self.flat.tree_arrays(), self.val,
+                   self.regret, self.strat, self.ctab, chunks, per, base)
+        self.iterations += per * chunks
+        self.batches += 1
+
+    def average(self):
+        """Average strategy, shape (actions, columns); columns never visited stay uniform."""
+        out = np.zeros_like(self.strat)
+        for node in range(len(self.flat.node_nact)):
+            a, n = self.flat.node_first[node], self.flat.node_nact[node]
+            block = self.strat[a:a + n]
+            total = block.sum(axis=0)
+            seen = total > 0
+            out[a:a + n, seen] = block[:, seen] / total[seen]
+            out[a:a + n, ~seen] = 1.0 / n
+        return out
+
+    def save(self, folder, settings):
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        np.save(folder / "regret.npy", self.regret)
+        np.save(folder / "strat.npy", self.strat)
+        meta = dict(version=VERSION, iterations=self.iterations, batches=self.batches,
+                    seed=self.seed, settings=settings)
+        (folder / "meta.json").write_text(json.dumps(meta, indent=1))
+
+    def load(self, folder):
+        folder = Path(folder)
+        self.regret = np.load(folder / "regret.npy")
+        self.strat = np.load(folder / "strat.npy")
+        meta = json.loads((folder / "meta.json").read_text())
+        self.iterations, self.batches = meta["iterations"], meta["batches"]
+        return meta
+
+
+def preflop(cfg: Config, seed=1, boards_per_deal=4) -> Solver:
+    n = len(cfg.seats)
+    if cfg.realization is None:
+        raise SystemExit(f"config.toml has no [realization.{int(cfg.stack_bb)}] table for this depth")
+    flat = flatten(build(cfg), n, 16432)
+    rank = np.array([(s - (n - 2)) % n for s in range(n)], np.int64)    # SB first after the flop, BTN last
+    val = (boards_per_deal, float(cfg.stack_bb), float(cfg.spr_reference), rank,
+           np.array([cfg.realization[0], cfg.realization[1]], np.float64), nut_tiers())
+    return Solver(flat, kernel.OMAHA, val, seed)
+
+
+def small_game(flat, game, seed=1) -> Solver:
+    val = (1, 0.0, 1.0, np.zeros(2, np.int64), np.ones((2, 3)), np.zeros(flat.n_columns, np.int8))
+    return Solver(flat, game, val, seed)
+
+
+def solve_for(solver, seconds, deals_per_batch, log=print):
+    """Run batches until the time is up. Returns when done; callers save checkpoints."""
+    start = time.time()
+    while time.time() - start < seconds:
+        t0 = time.time()
+        solver.run(deals_per_batch)
+        log(f"batch {solver.batches}: {solver.iterations:,} deals, {deals_per_batch / (time.time() - t0):,.0f} deals/s")
+
+
+MIN_VISITS = 30
+
+
+def deviation_gain(s: Solver, seat, train_deals=20_000_000, eval_deals=20_000_000, chunks=CHUNKS):
+    """How much `seat` gains per hand (bb) by switching, at every spot it has seen often enough, to the
+    action that looked best against everyone else's average strategy. The switch is chosen on one set of
+    deals and scored on fresh ones, so this is an honest lower bound on the most the seat could gain.
+    Returns (gain in bb/100, standard error in bb/100)."""
+    flat, n_nodes = s.flat, len(s.flat.node_nact)
+    avg = s.average()
+    qsum = np.zeros_like(avg)
+    qcnt = np.zeros((n_nodes, flat.n_columns), np.int32)
+    pol = np.full((n_nodes, flat.n_columns), -1, np.int8)
+    out = np.zeros((chunks, 2))
+    tree = flat.tree_arrays()
+    per = max(1, train_deals // chunks)
+    base = (s.seed + 500) * 1_000_000
+    kernel.run_dev(s.game, flat.n_players, tree, s.val, avg, s.ctab, seat, chunks, per, base, 0,
+                   qsum, qcnt, pol, out)
+    for node in np.flatnonzero(flat.node_player == seat):
+        a, m = flat.node_first[node], flat.node_nact[node]
+        q = qsum[a:a + m] / np.maximum(qcnt[node], 1)
+        base_value = (avg[a:a + m] * q).sum(axis=0)
+        best = q.argmax(axis=0)
+        better = (qcnt[node] >= MIN_VISITS) & (q.max(axis=0) > base_value)
+        pol[node, better] = best[better]
+    per = max(1, eval_deals // chunks)
+    kernel.run_dev(s.game, flat.n_players, tree, s.val, avg, s.ctab, seat, chunks, per, base + 7_000, 1,
+                   qsum, qcnt, pol, out)
+    total = per * chunks
+    mean = out[:, 0].sum() / total
+    var = out[:, 1].sum() / total - mean ** 2
+    return mean * 100, (var / total) ** 0.5 * 100

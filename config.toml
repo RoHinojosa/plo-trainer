@@ -18,6 +18,16 @@ limps = true             # on at 30bb now; at 100bb stays off until LATER.md
 sb_may_complete = true
 limps_count_toward_cap = false
 
+# What a hand really collects on the flop, as a multiple of its raw equity (v0 estimate, a guess to be
+# replaced by our own flop solves in Phase 5). Columns: low, mid, high chance of making the nuts.
+# The effect fades to nothing as the stacks left shrink below `spr_reference` times the pot.
+[realization]
+spr_reference = 3.5
+
+[realization.30]
+oop = [0.80, 0.90, 1.05]
+ip  = [0.95, 1.05, 1.15]
+
 [trainer]
 mistake_allowance_bb = 0.05   # default; slider runs 0 to 0.5
 
