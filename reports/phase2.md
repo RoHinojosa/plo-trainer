@@ -38,7 +38,9 @@ Facing the first raise (only folds in between), 3-bet / call / fold:
 | SB | 6.7 / 17.7 / 75.6 | 7.1 / 18.0 / 74.9 | 8.1 / 18.3 / 73.7 | 9.9 / 18.6 / 71.5 |
 | BTN | 7.2 / 10.8 / 82.0 | 7.6 / 11.0 / 81.4 | 8.5 / 11.1 / 80.4 | n/a |
 
-## How far from perfect (measured, seed 1)
+## How far from perfect (measured, seed 1, after 2.5 billion deals)
+
+**Correction (2026-12-09):** the figures below used 20 million training deals and understate the gap. With 40 million the same solution shows 1.3 to 2.1 bb/100 per seat, and CO reaches 3.7 at 80 million. See `reports/solver_audit.md`, section 5. Read the table below only as a like-for-like comparison with the 30-minute runs.
 
 Most any one seat could gain per 100 hands by switching to the action that looked best against the others' average play, chosen on 20 million deals and scored on 20 million fresh ones (a lower bound on the true figure):
 
