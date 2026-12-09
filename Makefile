@@ -1,4 +1,4 @@
-.PHONY: install test
+.PHONY: install test trainer
 
 VENV = .venv
 PY = $(VENV)/bin/python
@@ -9,3 +9,6 @@ install:
 
 test:
 	$(PY) -m pytest -v
+
+trainer:
+	$(PY) -m plo.trainer

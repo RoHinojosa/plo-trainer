@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLO Trainer</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --mute:#6b6a63; --line:#dedcd3; --good:#1a7f4b; --bad:#b3261e; --accent:#23527c; --red:#c62828; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161714; --card:#202220; --ink:#ecebe6; --mute:#9a998f; --line:#34362f; --good:#5fcf8f; --bad:#ff8a80; --accent:#7fb2e5; --red:#ff6b6b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui, sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:0 0 2px; }
+  .note { color:var(--mute); font-size:13px; margin:0 0 14px; }
+  .controls { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; margin-bottom:14px; font-size:14px; }
+  select, input[type=range] { font:inherit; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
+  .title { font-weight:600; }
+  .sub { color:var(--mute); font-size:14px; }
+  .hand { display:flex; gap:8px; margin:14px 0; }
+  .c { min-width:56px; padding:8px 0; text-align:center; font-size:26px; font-weight:600; border:1px solid var(--line); border-radius:8px; background:var(--bg); }
+  .c.r { color:var(--red); }
+  .choices { display:flex; flex-wrap:wrap; gap:8px; }
+  button { font:inherit; padding:10px 16px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:8px; cursor:pointer; }
+  button.alt { background:transparent; color:var(--accent); }
+  button:disabled { opacity:.45; cursor:default; }
+  .verdict { font-weight:600; margin:0 0 8px; }
+  .verdict.good { color:var(--good); } .verdict.bad { color:var(--bad); }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:8px 0; }
+  th, td { text-align:left; padding:4px 8px 4px 0; border-bottom:1px solid var(--line); }
+  td.n, th.n { text-align:right; }
+  tr.best td { font-weight:600; } tr.mine td:first-child::after { content:" \2190 you"; color:var(--accent); font-weight:400; }
+  ul { margin:6px 0 0; padding-left:18px; } li { margin:2px 0; }
+  kbd { border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:12px; color:var(--mute); }
+</style>
+</head>
+<body>
+<main>
+  <h1>PLO Trainer</h1>
+  <p class="note" id="note">Loading...</p>
+
+  <div class="controls">
+    <label>Practise <select id="group">
+      <option value="all">All spots</option>
+      <option value="open">Opening (everyone folds to you)</option>
+      <option value="vs_open">Facing an open</option>
+      <option value="vs_3bet">You opened and got 3-bet</option>
+    </select></label>
+    <label><input type="checkbox" id="focus"> More of what I get wrong</label>
+    <label>Allow a mistake of up to <b id="allowShow"></b> bb <input type="range" id="allow" min="0" max="0.5" step="0.01"></label>
+  </div>
+
+  <div class="card" id="spot"></div>
+  <div class="card" id="feedback" hidden></div>
+  <div class="card" id="stats"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let current = null, answered = false;
+
+const suitClass = c => (c[1] === 'd' || c[1] === 'h') ? 'c r' : 'c';
+const SYMBOL = {c:'♣', d:'♦', h:'♥', s:'♠'};
+const fmt = x => x.toFixed(2);
+
+async function getJSON(url, options) { const r = await fetch(url, options); return r.json(); }
+
+async function deal() {
+  const q = 'group=' + $('group').value + '&focus=' + ($('focus').checked ? 1 : 0);
+  current = await getJSON('/deal?' + q); answered = false;
+  $('feedback').hidden = true;
+  $('spot').innerHTML =
+    `<div class="title">${current.title}</div>
+     <div class="sub">${current.history}. Pot ${current.pot}, ${current.to_call > 0 ? current.to_call + ' to call' : 'nothing to call'}, stacks ${current.stack} bb.</div>
+     <div class="hand">${current.cards.map(c => `<div class="${suitClass(c)}">${c[0] === 'T' ? '10' : c[0]}${SYMBOL[c[1]]}</div>`).join('')}</div>
+     <div class="choices">${current.choices.map(c => `<button data-i="${c.index}">${c.text} <kbd>${c.index + 1}</kbd></button>`).join('')}</div>`;
+  document.querySelectorAll('.choices button').forEach(b => b.onclick = () => answer(+b.dataset.i));
+}
+
+async function answer(i) {
+  if (answered) return; answered = true;
+  document.querySelectorAll('.choices button').forEach(b => b.disabled = true);
+  const v = await getJSON('/answer', {method: 'POST', body: JSON.stringify({
+    spot: current.spot, cls: current.cls, choice: i, cards: current.cards, allowance: +$('allow').value})});
+  const rows = v.actions.map((a, j) => `<tr class="${j === v.best ? 'best' : ''} ${j === i ? 'mine' : ''}">
+      <td>${a.label}</td><td class="n">${(a.freq * 100).toFixed(0)}%</td><td class="n">${a.ev === null ? '-' : (a.ev >= 0 ? '+' : '') + fmt(a.ev)}</td></tr>`).join('');
+  const verdict = v.correct
+    ? `Within your allowance${v.lost ? ' (gave up ' + fmt(v.lost) + ' bb)' : ''}`
+    : `Mistake${v.lost !== null ? ': gave up ' + fmt(v.lost) + ' bb' : ''}`;
+  $('feedback').hidden = false;
+  $('feedback').innerHTML =
+    `<p class="verdict ${v.correct ? 'good' : 'bad'}">${verdict}</p>
+     <table><tr><th>Action</th><th class="n">Solution plays</th><th class="n">EV (bb)</th></tr>${rows}</table>
+     <div class="sub">${v.why}</div>
+     <div class="sub">EV figures for this spot are good to about ±${v.ev_se === null ? '?' : fmt(v.ev_se)} bb. Values are a v0 estimate.</div>
+     <p><button id="next">Next hand <kbd>Enter</kbd></button></p>`;
+  $('next').onclick = deal; $('next').focus();
+  loadStats();
+}
+
+async function loadStats() {
+  const s = await getJSON('/stats');
+  $('note').textContent = s.note;
+  if (!$('allow').dataset.set) { $('allow').value = s.allowance; $('allow').dataset.set = 1; $('allowShow').textContent = (+$('allow').value).toFixed(2); }
+  const t = s.totals, pct = t.hands ? (100 * t.correct / t.hands).toFixed(0) + '%' : '-';
+  $('stats').innerHTML =
+    `<div class="title">Your history at this depth</div>
+     <div class="sub">${t.hands} hands, ${pct} within allowance, ${fmt(t.ev_lost)} bb given up${t.hands ? ' (' + fmt(t.ev_lost / t.hands) + ' per hand)' : ''}</div>` +
+    (s.worst.length ? `<ul>${s.worst.map(w => `<li>${w.title}: ${w.hands} hands, ${w.missed} missed, ${fmt(w.ev_lost)} bb</li>`).join('')}</ul>` : '') +
+    `<div class="title" style="margin-top:10px">Leaks this week</div>` +
+    (s.leaks.length ? `<ul>${s.leaks.map(l => `<li>${l}</li>`).join('')}</ul>` : '<div class="sub">Nothing yet.</div>');
+}
+
+$('allow').oninput = () => $('allowShow').textContent = (+$('allow').value).toFixed(2);
+$('group').onchange = $('focus').onchange = deal;
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  if (e.key === 'Enter' && answered) { e.preventDefault(); deal(); }
+  else if (!answered && current && /^[1-9]$/.test(e.key) && +e.key <= current.choices.length) answer(+e.key - 1);
+});
+loadStats().then(deal);
+</script>
+</body>
+</html>

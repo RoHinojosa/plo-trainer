@@ -1,0 +1,95 @@
+"""Spots, hand descriptions, judging and the history database (no solution files needed)."""
+import json
+import sqlite3
+from collections import Counter
+
+import numpy as np
+import pytest
+
+from plo import config
+from plo.cards import parse
+from plo.flat import flatten
+from plo.handtype import describe
+from plo.spots import spots
+from plo.trainer import History, Solution, Trainer, leak_lines
+from plo.tree import build
+
+
+@pytest.fixture(scope="module")
+def listing():
+    cfg = config.load()
+    flat = flatten(build(cfg), len(cfg.seats), 16432)
+    return flat, spots(flat, cfg.seats, cfg.small_blind, cfg.big_blind)
+
+
+def test_six_handed_has_5_15_and_15_spots(listing):
+    _, sp = listing
+    assert Counter(s.group for s in sp) == {"open": 5, "vs_open": 15, "vs_3bet": 15}
+    assert len({s.id for s in sp}) == 35
+
+
+def test_every_spot_is_a_decision_for_its_hero_with_the_right_price(listing):
+    flat, sp = listing
+    by_id = {s.id: s for s in sp}
+    for s in sp:
+        assert flat.node_player[s.node] == s.hero
+    utg_bb = by_id["vs_open:UTG>BB"]
+    assert (utg_bb.pot, utg_bb.to_call) == (5.0, 2.5)           # 0.5 + 1 + 3.5, BB owes 2.5 more
+    assert utg_bb.actions[0] == "fold" and utg_bb.history == "UTG raises to 3.5"
+    got_3bet = by_id["vs_3bet:UTG>BB"]
+    assert got_3bet.hero == 0 and got_3bet.to_call > 0 and "BB raises" in got_3bet.history
+
+
+def test_hand_descriptions():
+    assert describe(parse("As Ks Qd Jd")) == "double-suited, rundown, ace-suited"
+    assert describe(parse("Ah As Kh Ks")) == "double-suited, two pair, Aces and Kings, ace-suited"
+    assert describe(parse("Kc Kd 7h 2s")) == "rainbow, pair of Kings"
+    assert describe(parse("Ac 9d 6h 2s")) == "rainbow, scattered"
+
+
+def synthetic(tmp_path, freq, ev, n):
+    """One spot with three actions and three hand classes."""
+    meta = dict(version="v0", stack_bb=30, seats=["A", "B"], solution_deals=1, deals_per_seat=1, built="x",
+                tags=["hand 0", "hand 1", "hand 2"],
+                spots=[dict(id="open:UTG", group="open", hero=0, title="UTG: test", history="everyone folds",
+                            pot=1.5, to_call=1.0, actions=["fold", "call", "raise 3.5"], ev_se=0.1)])
+    path = tmp_path / "t.npz"
+    np.savez_compressed(path, meta=json.dumps(meta), weights=np.array([1.0, 2.0, 3.0]),
+                        reps=np.array([parse("As Ks Qd Jd"), parse("Kc Kd 7h 2s"), parse("Ac 9d 6h 2s")], np.int8),
+                        freq0=np.array(freq, np.float32), ev0=np.array(ev, np.float32), n0=np.array(n, np.int32))
+    return path
+
+
+def test_judging(tmp_path):
+    #        rows are actions (fold, call, raise), columns are hands 0, 1, 2
+    freq = [[0.00, 0.30, 0.90], [0.00, 0.65, 0.06], [1.00, 0.05, 0.04]]
+    ev = [[0.0, 0.30, 0.5], [-0.5, 0.29, 0.2], [1.0, -0.5, -1.0]]
+    sol = Solution(synthetic(tmp_path, freq, ev, [500, 500, 10]))
+    best = sol.judge(0, 0, 2, 0.05)                  # raising the solution's pure best
+    assert best["correct"] and best["lost"] == pytest.approx(0.0)
+    near = sol.judge(0, 1, 1, 0.05)                  # call is within 0.05 of the best (0.01) and also mixed
+    assert near["correct"] and near["lost"] == pytest.approx(0.01, abs=1e-6)
+    mistake = sol.judge(0, 0, 0, 0.05)               # folding a hand the solution plays 100% of the time
+    assert not mistake["correct"] and mistake["lost"] == pytest.approx(1.0)
+    assert sol.judge(0, 0, 0, 1.5)["correct"]        # a big enough allowance forgives it
+    mixed = sol.judge(0, 1, 2, 0.0)                  # raise is 0.05 of the time and costs 0.8: wrong
+    assert not mixed["correct"]
+    thin = sol.judge(0, 2, 1, 0.05)                  # only 10 deals behind hand 2: no price; played just 6%
+    assert thin["lost"] is None and not thin["correct"] and "Too few samples" in thin["why"]
+
+
+def test_history_totals_match_sql(tmp_path):
+    t = Trainer(synthetic(tmp_path, [[0.2] * 3, [0.3] * 3, [0.5] * 3], [[0.0] * 3, [0.1] * 3, [-0.2] * 3], [500] * 3),
+                tmp_path / "h.sqlite")
+    for k in range(7):
+        t.answer("open:UTG", k % 3, k % 3, ["As", "Ks", "Qd", "Jd"], 0.05)
+    totals = t.history.totals(30)
+    db = sqlite3.connect(tmp_path / "h.sqlite")
+    n, right, lost = db.execute("SELECT COUNT(*), SUM(correct), SUM(ev_lost) FROM answers").fetchone()
+    assert (totals["hands"], totals["correct"]) == (n, right) == (7, right)
+    assert totals["ev_lost"] == pytest.approx(lost)
+    rows = t.history.by_spot(30)
+    assert rows[0]["spot"] == "open:UTG" and rows[0]["hands"] == 7
+    assert leak_lines(rows, {"open:UTG": "UTG: test"})[0].startswith("UTG: test: 7 hands")
+    deal = t.deal("open", focus=True)
+    assert deal["spot"] == "open:UTG" and len(deal["cards"]) == 4 and len(deal["choices"]) == 3
