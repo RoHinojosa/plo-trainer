@@ -2,7 +2,7 @@
 
 ## Where we stopped
 
-**Phase 2 (preflop solver v0, 6-handed 30bb with limps) is built, measured and written up on branch `build/phase-2`, waiting for the owner's go-ahead.** `main` has Phase 1 (merged earlier). Nothing for Phase 3 has started.
+**Revised plan in progress (PLAN.md, "Revised plan").** Step 1 (stabilize the solver) is done on branch `build/stabilize-solver`: see `reports/stabilization.md`. Waiting for the owner before step 2 (best-response validation). The Phase 3 trainer is parked on `build/phase-3`.
 
 Read `reports/phase2.md` first (results, public-figure comparison, how far from settled).
 

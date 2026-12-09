@@ -127,3 +127,7 @@ Spot titles on the page are now plain words ("You are CO, UTG raised"); stored s
 ## 2026-12-09: priorities changed by the owner
 
 See PLAN.md, "Revised plan". The trainer (Phase 3) is parked on `build/phase-3`. Stabilization work happens on `build/stabilize-solver`, cut from it. The words "GTO" and "equilibrium" are not used for current results; the model is preflop-only with a heuristic flop value.
+
+## 2026-12-09: step 1 results (stabilization)
+
+Full write-up: `reports/stabilization.md`. In exact small-game tests (two- and three-player Kuhn, Leduc), signed regrets with the plain visit-weighted average are 2.5 to 3 times less exploitable than our regret matching+. Own-reach-weighted averaging (importance-weighted) brings nothing with RM+ and is unstable with signed regrets: we keep visit-weighted averaging. Linear averaging helps only with RM+. Lost updates: harmful only on tiny tables; none detected on the 30bb tree. Proposed default: signed regrets + plain average, held until the step 2 best-response check can confirm it on the 30bb tree.

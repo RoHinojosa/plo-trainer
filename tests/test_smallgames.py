@@ -68,3 +68,29 @@ def test_kuhn_with_the_plain_average_still_solves_too(kuhn):
     finally:
         kuhn.linear = True
     assert value == pytest.approx(smallgames.KUHN_VALUE, abs=0.003)
+
+
+def test_three_player_kuhn_has_48_information_sets():
+    flat = smallgames.kuhn_flat(3)
+    assert len(flat.node_nact) * flat.n_columns == 48
+
+
+def test_three_player_kuhn_gets_close_to_equilibrium_with_signed_regrets():
+    s = small_game(smallgames.kuhn_flat(3), kernel.KUHN, seed=1, opts=0)
+    s.linear = False
+    for _ in range(10):
+        s.run(100_000, chunks=1)
+    avg = smallgames.per_node(s.flat, s.average())
+    assert smallgames.nash_conv(s.flat, avg, lambda: smallgames.kuhn_deals(3)) < 0.01
+
+
+def test_nash_conv_is_the_sum_of_best_response_gains(kuhn):
+    avg = smallgames.per_node(kuhn.flat, kuhn.average())
+    gains = [smallgames.best_response_gain(kuhn.flat, avg, smallgames.kuhn_deals, p) for p in (0, 1)]
+    assert smallgames.nash_conv(kuhn.flat, avg, smallgames.kuhn_deals) == pytest.approx(sum(gains))
+
+
+def test_one_work_unit_loses_no_updates():
+    s = small_game(smallgames.kuhn_flat(2), kernel.KUHN, seed=1, opts=kernel.RM_PLUS | kernel.COUNT)
+    s.run(50_000, chunks=1)
+    assert s.lost_updates() == 0.0

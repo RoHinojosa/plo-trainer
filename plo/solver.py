@@ -17,8 +17,12 @@ CHUNKS = 96            # work units per batch; the thread pool picks them up
 
 
 class Solver:
-    def __init__(self, flat: Flat, game, val, seed=1):
+    def __init__(self, flat: Flat, game, val, seed=1, opts=kernel.RM_PLUS):
         self.flat, self.game, self.val, self.seed = flat, game, val, seed
+        self.opts = opts                          # kernel.RM_PLUS / REACH_AVG / COUNT bits
+        self.vis = np.zeros((1, 1), np.int32)     # shared visit counts, only with kernel.COUNT
+        self.tally = np.zeros(1)                  # private visit counts per chunk, only with kernel.COUNT
+        self.counted = np.zeros(2)                # running totals with kernel.COUNT: (shared table, private counts)
         self.regret = np.zeros((flat.n_actions, flat.n_columns), np.float32)
         self.strat = np.zeros((flat.n_actions, flat.n_columns), np.float32)
         self.strat_lin = np.zeros_like(self.strat)    # same average, later batches weighted more (batch number)
@@ -30,10 +34,20 @@ class Solver:
     def run(self, deals, chunks=CHUNKS):
         per = max(1, deals // chunks)
         base = self.seed * 1_000_000 + self.batches * 1_000
+        if self.opts & kernel.COUNT:
+            self.vis = np.zeros((len(self.flat.node_nact), self.flat.n_columns), np.int32)
+            self.tally = np.zeros(chunks)
         kernel.run(self.game, self.flat.n_players, self.flat.tree_arrays(), self.val,
-                   self.regret, self.strat, self.strat_lin, float(self.batches + 1), self.ctab, chunks, per, base)
+                   self.regret, self.strat, self.strat_lin, float(self.batches + 1), self.opts, self.vis,
+                   self.tally, self.ctab, chunks, per, base)
         self.iterations += per * chunks
         self.batches += 1
+        if self.opts & kernel.COUNT:
+            self.counted += (self.vis.sum(dtype=np.int64), self.tally.sum())
+
+    def lost_updates(self):
+        """Share of visit-count updates lost to threads writing the same cell at once (needs kernel.COUNT)."""
+        return 1.0 - self.counted[0] / self.counted[1] if self.counted[1] else 0.0
 
     def average(self):
         """Average strategy, shape (actions, columns); columns never visited stay uniform."""
@@ -80,9 +94,9 @@ def preflop(cfg: Config, seed=1, boards_per_deal=4) -> Solver:
     return Solver(flat, kernel.OMAHA, val, seed)
 
 
-def small_game(flat, game, seed=1) -> Solver:
+def small_game(flat, game, seed=1, opts=kernel.RM_PLUS) -> Solver:
     val = (1, 0.0, 1.0, np.zeros(2, np.int64), np.ones((2, 3)), np.zeros(flat.n_columns, np.int8))
-    return Solver(flat, game, val, seed)
+    return Solver(flat, game, val, seed, opts)
 
 
 def solve_for(solver, seconds, deals_per_batch, log=print):

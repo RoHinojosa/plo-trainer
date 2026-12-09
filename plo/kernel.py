@@ -45,12 +45,12 @@ def deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp):
                 board[i] = deck[4 * n + i]
             for p in range(n):
                 scores[k, p] = omaha_score(deck[4 * p:4 * p + 4], board)
-    elif game == KUHN:
-        for i in range(3):
+    elif game == KUHN:                                  # n players, n + 1 cards
+        for i in range(n + 1):
             deck[i] = i
-        for i in range(2):
-            _swap_draw(deck, i, 3)
-        for p in range(2):
+        for i in range(n):
+            _swap_draw(deck, i, n + 1)
+        for p in range(n):
             cls[p] = deck[p]
             cls2[p] = deck[p]
             scores[0, p] = deck[p]
@@ -124,8 +124,13 @@ def _strategy(sig, regret, off, nact, c):
         sig[j] = sig[j] / total if total > 0.0 else 1.0 / nact
 
 
+RM_PLUS = 1       # floor cumulative regret at zero after every update (regret matching+); off: signed regret
+REACH_AVG = 2     # average strategy at the traveller's own nodes, weighted by own reach / sampling probability
+COUNT = 4         # diagnostic: count traveller visits in a shared table and privately, to measure lost updates
+
+
 @njit  # not cached: numba's cache mishandles recursive functions
-def walk(node, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w):
+def walk(node, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w, opts, pi, q, vis, tally, ch):
     node_player, node_first, node_nact, node_use2, act_child, term_kind, term_pot, term_inv, term_live = tree
     nact = node_nact[node]
     if nact == 0:                                       # never true; gives recursion a base case
@@ -136,37 +141,48 @@ def walk(node, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin,
     sig = np.empty(nact)
     _strategy(sig, regret, off, nact, c)
     if p == trav:
+        if opts & REACH_AVG:
+            k = pi / q
+            for j in range(nact):
+                strat[off + j, c] += k * sig[j]
+                strat_lin[off + j, c] += w * k * sig[j]
+        if opts & COUNT:
+            vis[node, c] += 1
+            tally[ch] += 1.0
         vals = np.empty(nact)
         v = 0.0
         for j in range(nact):
-            ch = act_child[off + j]
-            if ch >= 0:
-                vals[j] = walk(ch, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w)
+            child = act_child[off + j]
+            if child >= 0:
+                vals[j] = walk(child, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w,
+                               opts, pi * sig[j], q, vis, tally, ch)
             else:
-                vals[j] = terminal_value(-ch - 1, trav, cls, scores, eq, term_kind, term_pot,
+                vals[j] = terminal_value(-child - 1, trav, cls, scores, eq, term_kind, term_pot,
                                          term_inv, term_live, val)
             v += sig[j] * vals[j]
         for j in range(nact):
             r = regret[off + j, c] + vals[j] - v
-            regret[off + j, c] = r if r > 0.0 else 0.0
+            regret[off + j, c] = r if (r > 0.0 or not (opts & RM_PLUS)) else 0.0
         return v
-    for j in range(nact):
-        strat[off + j, c] += sig[j]
-        strat_lin[off + j, c] += w * sig[j]
+    if not (opts & REACH_AVG):
+        for j in range(nact):
+            strat[off + j, c] += sig[j]
+            strat_lin[off + j, c] += w * sig[j]
     u = np.random.random()
     j = 0
     acc = sig[0]
     while u > acc and j < nact - 1:
         j += 1
         acc += sig[j]
-    ch = act_child[off + j]
-    if ch >= 0:
-        return walk(ch, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w)
-    return terminal_value(-ch - 1, trav, cls, scores, eq, term_kind, term_pot, term_inv, term_live, val)
+    child = act_child[off + j]
+    if child >= 0:
+        return walk(child, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w,
+                    opts, pi, q * sig[j], vis, tally, ch)
+    return terminal_value(-child - 1, trav, cls, scores, eq, term_kind, term_pot, term_inv, term_live, val)
 
 
 @njit(parallel=True)
-def run(game, n, tree, val, regret, strat, strat_lin, w, ctab, chunks, iters, base_seed):
+def run(game, n, tree, val, regret, strat, strat_lin, w, opts, vis, tally, ctab, chunks, iters, base_seed):
     K = val[0]
     for ch in prange(chunks):
         np.random.seed(base_seed + ch)
@@ -180,7 +196,8 @@ def run(game, n, tree, val, regret, strat, strat_lin, w, ctab, chunks, iters, ba
         for _ in range(iters):
             deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp)
             for trav in range(n):
-                walk(0, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w)
+                walk(0, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w,
+                     opts, 1.0, 1.0, vis, tally, ch)
 
 
 # ---- measuring how much one player could gain by deviating (a lower bound on exploitability) ----

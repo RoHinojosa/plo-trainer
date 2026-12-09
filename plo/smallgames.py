@@ -1,6 +1,7 @@
 """Kuhn and Leduc poker: tiny games with known answers, solved by the same kernel as the real tree.
 
-Kuhn: 3 cards, ante 1, one bet of 1. Game value for the first player is -1/18.
+Kuhn: n + 1 cards for n players, ante 1, one bet of 1, no raises. Two players: value for the first
+player is -1/18. Three players (4 cards) is the standard three-player Kuhn game.
 Leduc: 6 cards (3 ranks x 2 suits), ante 1, bets of 2 then 4, at most a bet and a raise per round.
 Game value for the first player is about -0.0856.
 
@@ -17,27 +18,32 @@ KUHN_VALUE = -1 / 18
 LEDUC_VALUE = -0.0856
 
 
-def _showdown(inv, rnd=0):
-    return Node(pot=sum(inv), live=(0, 1), kind="flop", invested=tuple(inv), final=True, round=rnd)
+def _showdown(inv, rnd=0, live=(0, 1)):
+    return Node(pot=sum(inv), live=tuple(live), kind="flop", invested=tuple(inv), final=True, round=rnd)
 
 
 def _fold_win(winner, inv, rnd=0):
     return Node(pot=sum(inv), live=(winner,), kind="fold-win", invested=tuple(inv), round=rnd)
 
 
-def kuhn_tree():
-    def after_bet(bettor, inv):
-        other = 1 - bettor
-        call = list(inv); call[other] = inv[bettor]
-        return Node(player=other, actions=["fold", "call"], round=0,
-                    children=[_fold_win(bettor, inv), _showdown(call)])
+def kuhn_tree(n=2):
+    """Players act in turn: check or bet while nobody has bet; after a bet, everyone else folds or calls."""
+    def unopened(p, inv):
+        if p == n:
+            return _showdown(inv, live=range(n))
+        bet = list(inv); bet[p] += 1
+        return Node(player=p, actions=["check", "bet"],
+                    children=[unopened(p + 1, inv), facing(p, (p + 1) % n, bet, ())])
 
-    p1_bet = [2, 1]
-    p0_check_bet = [1, 2]
-    p1_after_check = Node(player=1, actions=["check", "bet"], children=[
-        _showdown([1, 1]),
-        Node(player=0, actions=["fold", "call"], children=[_fold_win(1, p0_check_bet), _showdown([2, 2])])])
-    return Node(player=0, actions=["check", "bet"], children=[p1_after_check, after_bet(0, p1_bet)])
+    def facing(bettor, p, inv, folded):
+        if p == bettor:
+            live = [q for q in range(n) if q not in folded]
+            return _fold_win(bettor, inv) if len(live) == 1 else _showdown(inv, live=live)
+        call = list(inv); call[p] += 1
+        return Node(player=p, actions=["fold", "call"],
+                    children=[facing(bettor, (p + 1) % n, inv, folded + (p,)), facing(bettor, (p + 1) % n, call, folded)])
+
+    return unopened(0, [1] * n)
 
 
 def leduc_tree():
@@ -71,8 +77,8 @@ def leduc_tree():
     return round_(0, [1, 1], 0, 0, False)
 
 
-def kuhn_flat():
-    return flatten(kuhn_tree(), 2, 3)
+def kuhn_flat(n=2):
+    return flatten(kuhn_tree(n), n, n + 1)
 
 
 def leduc_flat():
@@ -81,9 +87,14 @@ def leduc_flat():
 
 # ---- exact checks (enumerate every deal) ----
 
-def kuhn_deals():
-    for a, b in itertools.permutations(range(3), 2):
-        yield 1 / 6, (a, b), (a, b), (a, b)            # prob, class, class2, showdown strength
+def kuhn_deals(n=2):
+    deals = list(itertools.permutations(range(n + 1), n))
+    for d in deals:
+        yield 1 / len(deals), d, d, d                  # prob, class, class2, showdown strength
+
+
+def kuhn3_deals():
+    return kuhn_deals(3)
 
 
 def leduc_deals():
@@ -95,15 +106,27 @@ def leduc_deals():
 
 def _terminal_u(flat, t, p, strength):
     pot, inv = flat.term_pot[t], flat.term_inv[t, p]
+    if not flat.term_live[t, p]:
+        return -inv
     if flat.term_kind[t] == 0:
-        return (pot if flat.term_live[t, p] else 0) - inv
-    a, b = strength
-    mine, theirs = (a, b) if p == 0 else (b, a)
-    return (pot if mine > theirs else pot / 2 if mine == theirs else 0) - inv
+        return pot - inv
+    live = [q for q in range(len(strength)) if flat.term_live[t, q]]
+    best = max(strength[q] for q in live)
+    winners = [q for q in live if strength[q] == best]
+    return (pot / len(winners) if p in winners else 0.0) - inv
 
 
-def exact_value(flat, avg, deals):
-    """Expected winnings of player 0 when both play the average strategy `avg[node][class]`."""
+def per_node(flat, avg):
+    """Solver average (actions, columns) -> avg[node][class][action], the layout the exact checks use."""
+    out = np.zeros((len(flat.node_nact), flat.n_columns, int(flat.node_nact.max())))
+    for node in range(len(flat.node_nact)):
+        a, n = flat.node_first[node], flat.node_nact[node]
+        out[node, :, :n] = avg[a:a + n].T
+    return out
+
+
+def exact_value(flat, avg, deals, player=0):
+    """Expected winnings of `player` when everyone plays `avg[node][class]`."""
     def walk(node, cls, cls2, strength):
         p = flat.node_player[node]
         c = (cls2 if flat.node_use2[node] else cls)[p]
@@ -113,17 +136,17 @@ def exact_value(flat, avg, deals):
             if s == 0:
                 continue
             ch = flat.act_child[flat.node_first[node] + j]
-            total += s * (walk(ch, cls, cls2, strength) if ch >= 0 else _terminal_u(flat, -ch - 1, 0, strength))
+            total += s * (walk(ch, cls, cls2, strength) if ch >= 0 else _terminal_u(flat, -ch - 1, player, strength))
         return total
     return sum(w * walk(0, cl, cl2, st) for w, cl, cl2, st in deals())
 
 
 def best_response_gain(flat, avg, deals, br_player):
-    """Exact value player br_player earns playing a best response, minus what the average strategy earns."""
+    """Exact value br_player earns with a best response to everyone else's `avg`, minus what `avg` earns."""
     deals = list(deals())
 
     def br(node, alive):
-        """alive: list of (deal index, weight = deal prob x opponent's reach). Returns BR value."""
+        """alive: list of (deal index, weight = deal prob x everyone else's reach). Returns BR value."""
         p = flat.node_player[node]
         nact = flat.node_nact[node]
         first = flat.node_first[node]
@@ -153,6 +176,9 @@ def best_response_gain(flat, avg, deals, br_player):
         return total
 
     best = br(0, [(i, d[0]) for i, d in enumerate(deals)])
-    # value of the average strategy for br_player
-    own = exact_value(flat, avg, lambda: iter(deals))        # deals is already a list here
-    return best - (own if br_player == 0 else -own)
+    return best - exact_value(flat, avg, lambda: iter(deals), br_player)
+
+
+def nash_conv(flat, avg, deals):
+    """Sum over players of what each could gain by a best response: zero exactly at an equilibrium."""
+    return sum(best_response_gain(flat, avg, deals, p) for p in range(flat.n_players))
