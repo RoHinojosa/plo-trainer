@@ -310,7 +310,7 @@ def run_dev(game, n, tree, val, avg, ctab, trav, chunks, iters, base_seed, mode,
 
 @njit
 def walk_brq(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, eps, w, own,
-             qsum, wsum, w2sum, msum, vcnt, wmax):
+             qsum, d2sum, wsum, w2sum, msum, vcnt, wmax):
     node_player, node_first, node_nact, node_use2, act_child, term_kind, term_pot, term_inv, term_live = tree
     nact = node_nact[node]
     if nact == 0:
@@ -326,21 +326,21 @@ def walk_brq(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, eps, w, own
         if w > wmax[node, c]:
             wmax[node, c] = w
         a = pol[node, c]
-        v = 0.0
+        xs = np.empty(nact)
+        mix = 0.0
         for j in range(nact):
             ch = act_child[off + j]
             if ch >= 0:
-                x = walk_brq(ch, trav, cls, cls2, scores, eq, tree, val, avg, pol, eps, w, own * avg[off + j, c],
-                             qsum, wsum, w2sum, msum, vcnt, wmax)
+                xs[j] = walk_brq(ch, trav, cls, cls2, scores, eq, tree, val, avg, pol, eps, w, own * avg[off + j, c],
+                                 qsum, d2sum, wsum, w2sum, msum, vcnt, wmax)
             else:
-                x = terminal_value(-ch - 1, trav, cls, scores, eq, term_kind, term_pot, term_inv, term_live, val)
-            qsum[off + j, c] += w * x
-            if a >= 0:
-                if j == a:
-                    v = x
-            else:
-                v += avg[off + j, c] * x
-        return v
+                xs[j] = terminal_value(-ch - 1, trav, cls, scores, eq, term_kind, term_pot, term_inv, term_live, val)
+            qsum[off + j, c] += w * xs[j]
+            mix += avg[off + j, c] * xs[j]
+        for j in range(nact):                           # paired gain of each action over the avg mix, squared
+            d = xs[j] - mix
+            d2sum[off + j, c] += w * d * d
+        return xs[a] if a >= 0 else mix
     mass = 0.0                                          # float32 averages may not sum to exactly 1
     for k in range(nact):
         mass += avg[off + k, c]
@@ -357,13 +357,13 @@ def walk_brq(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, eps, w, own
     ch = act_child[off + j]
     if ch >= 0:
         return r * walk_brq(ch, trav, cls, cls2, scores, eq, tree, val, avg, pol, eps, w * r, own,
-                            qsum, wsum, w2sum, msum, vcnt, wmax)
+                            qsum, d2sum, wsum, w2sum, msum, vcnt, wmax)
     return r * terminal_value(-ch - 1, trav, cls, scores, eq, term_kind, term_pot, term_inv, term_live, val)
 
 
 @njit(parallel=True)
 def run_brq(game, n, tree, val, avg, pol, eps, ctab, trav, chunks, iters, base_seed,
-            qsum, wsum, w2sum, msum, vcnt, wmax, out):
+            qsum, d2sum, wsum, w2sum, msum, vcnt, wmax, out):
     """Training pass. out[chunk] gets (sum, sum of squares) of the hero's value following `pol`."""
     K = val[0]
     for ch in prange(chunks):
@@ -378,7 +378,7 @@ def run_brq(game, n, tree, val, avg, pol, eps, ctab, trav, chunks, iters, base_s
         for _ in range(iters):
             deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp)
             v = walk_brq(0, trav, cls, cls2, scores, eq, tree, val, avg, pol, eps, 1.0, 1.0,
-                         qsum, wsum, w2sum, msum, vcnt, wmax)
+                         qsum, d2sum, wsum, w2sum, msum, vcnt, wmax)
             out[ch, 0] += v
             out[ch, 1] += v * v
 

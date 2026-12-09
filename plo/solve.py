@@ -9,13 +9,16 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from plo import config, solver
+from plo import config, kernel, solver
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    ap.add_argument("--minutes", type=float, required=True, help="stop after this long (this session)")
+    ap.add_argument("--minutes", type=float, default=1e9, help="stop after this long (this session)")
+    ap.add_argument("--deals", type=int, help="stop once this many deals are solved in total")
+    ap.add_argument("--regret", choices=["plus", "signed"], default="plus",
+                    help="plus: regret matching+ (current default); signed: signed cumulative regret")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--depth", type=float, help="stack in bb; default from config.toml")
     ap.add_argument("--batch", type=int, default=2_000_000, help="deals per batch")
@@ -25,6 +28,7 @@ def main():
     overrides = {} if args.depth is None else {"stack_bb": args.depth}
     cfg = config.load(**overrides)
     s = solver.preflop(cfg, seed=args.seed)
+    s.opts = kernel.RM_PLUS if args.regret == "plus" else 0
     out = Path(args.out)
     if (out / "meta.json").exists():
         meta = s.load(out)
@@ -36,7 +40,7 @@ def main():
 
     end = time.time() + args.minutes * 60
     last_save = time.time()
-    while time.time() < end:
+    while time.time() < end and (args.deals is None or s.iterations < args.deals):
         t0 = time.time()
         s.run(args.batch)
         print(f"{datetime.now():%H:%M:%S} batch {s.batches}: {s.iterations:,} deals, "

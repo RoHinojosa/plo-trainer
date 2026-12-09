@@ -94,3 +94,11 @@ def test_heights_count_later_decisions_of_the_same_seat():
     assert h[0] == 1                                # player 0 may act again after checking
     assert h[flat.paths[("check", "bet")]] == 0
     assert (h[flat.node_player != 0] == -1).all()
+
+
+def test_with_too_few_samples_the_policy_does_not_lose_on_fresh_deals():
+    # Picking the highest noisy estimate overfits; switching only on supported gains must not hurt.
+    s = trained("leduc", 1_000_000)
+    for p in (0, 1):
+        _, r = best_response(s, p, 3_000, 2_000_000, chunks=1)
+        assert r["held_out"]["gain"] > -2 * r["held_out"]["ci95"]

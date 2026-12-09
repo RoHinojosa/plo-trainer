@@ -68,7 +68,7 @@ class Solver:
         np.save(folder / "strat.npy", self.strat)
         np.save(folder / "strat_lin.npy", self.strat_lin)
         meta = dict(version=VERSION, iterations=self.iterations, batches=self.batches,
-                    seed=self.seed, settings=settings)
+                    seed=self.seed, opts=int(self.opts), settings=settings)
         (folder / "meta.json").write_text(json.dumps(meta, indent=1))
 
     def load(self, folder):
@@ -80,6 +80,7 @@ class Solver:
         self.linear = lin.exists()
         meta = json.loads((folder / "meta.json").read_text())
         self.iterations, self.batches = meta["iterations"], meta["batches"]
+        self.opts = meta.get("opts", kernel.RM_PLUS)
         return meta
 
 

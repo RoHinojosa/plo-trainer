@@ -9,6 +9,10 @@ How it works:
 2. Rare spots: everyone else's actions are drawn from avg mixed with uniform (share `eps`), and each
    sample carries the importance weight natural / proposal probability. An information set is "priced"
    only if its effective sample size (sum w)^2 / sum w^2 reaches `min_ess`; unpriced ones keep avg.
+   Even when priced, the seat switches away from avg only to an action whose paired gain over the avg mix
+   (all actions are scored on the same deals) exceeds `z` standard errors. Without this, PLO's large pots
+   make per-hand estimates so noisy that "best" is often noise and the policy loses on fresh deals.
+   With more samples the rule converges to the plain best response.
 3. Held-out check (the primary result): the chosen policy is played against avg on fresh deals with
    natural sampling, paired with avg itself on the same cards. That is an unbiased estimate of what the
    policy gains, hence a lower bound on the best-response gain, with a 95% interval.
@@ -20,6 +24,7 @@ import numpy as np
 from plo import kernel
 
 MIN_ESS = 30          # effective samples an information set needs before its best action is trusted
+Z = 2.0               # standard errors a switch away from avg must clear
 RARE = 0.05           # a policy action that avg plays less often than this counts as a "rare branch"
 OWN_REACH_BUCKETS = (0.0, 0.01, 0.1, 0.5, 1.01)
 
@@ -47,13 +52,14 @@ class _Tables:
     def __init__(self, flat, chunks):
         nn, cols = len(flat.node_nact), flat.n_columns
         self.qsum = np.zeros((flat.n_actions, cols))
+        self.d2sum = np.zeros((flat.n_actions, cols))
         self.wsum, self.w2sum, self.msum = (np.zeros((nn, cols)) for _ in range(3))
         self.vcnt = np.zeros((nn, cols), np.int32)
         self.wmax = np.zeros((nn, cols), np.float32)
         self.out = np.zeros((chunks, 2))
 
     def clear(self):
-        for a in (self.qsum, self.wsum, self.w2sum, self.msum, self.vcnt, self.wmax, self.out):
+        for a in (self.qsum, self.d2sum, self.wsum, self.w2sum, self.msum, self.vcnt, self.wmax, self.out):
             a.fill(0)
 
 
@@ -62,7 +68,7 @@ def _ci(total, total_sq, n):
     return mean, 1.96 * max(total_sq / n - mean * mean, 0.0) ** 0.5 / n ** 0.5
 
 
-def best_response(s, seat, train_deals, eval_deals, eps=0.1, min_ess=MIN_ESS, seed=0, avg=None, chunks=96):
+def best_response(s, seat, train_deals, eval_deals, eps=0.1, min_ess=MIN_ESS, z=Z, seed=0, avg=None, chunks=96):
     """Returns the policy (node, class) -> action (-1 = keep avg) and a report dict. Values per 100 hands."""
     flat = s.flat
     avg = s.average() if avg is None else avg
@@ -77,7 +83,7 @@ def best_response(s, seat, train_deals, eval_deals, eps=0.1, min_ess=MIN_ESS, se
     def train(policy):
         t.clear()
         kernel.run_brq(s.game, flat.n_players, tree, s.val, avg, policy, eps, s.ctab, seat, chunks, per, base,
-                       t.qsum, t.wsum, t.w2sum, t.msum, t.vcnt, t.wmax, t.out)
+                       t.qsum, t.d2sum, t.wsum, t.w2sum, t.msum, t.vcnt, t.wmax, t.out)
         return t.out[:, 0].sum() / n_train
 
     avg_value_in_sample = None
@@ -87,11 +93,15 @@ def best_response(s, seat, train_deals, eval_deals, eps=0.1, min_ess=MIN_ESS, se
             avg_value_in_sample = v          # pol is still all avg here, and every pass uses the same deals
         for node in np.flatnonzero(h == level):
             f, k = flat.node_first[node], flat.node_nact[node]
-            w = t.wsum[node]
-            ess = w * w / np.maximum(t.w2sum[node], 1e-300)
-            q = t.qsum[f:f + k] / np.maximum(w, 1e-300)
-            ok = ess >= min_ess
-            pol[node, ok] = q.argmax(axis=0)[ok]
+            w = np.maximum(t.wsum[node], 1e-300)
+            ess = t.wsum[node] ** 2 / np.maximum(t.w2sum[node], 1e-300)
+            q = t.qsum[f:f + k] / w
+            gain = q - (avg[f:f + k] * q).sum(axis=0)            # each action's paired gain over the avg mix
+            se = np.sqrt(np.maximum(t.d2sum[f:f + k] / w - gain ** 2, 0.0) / np.maximum(ess, 1e-300))
+            supported = np.where((gain > z * se) & (ess >= min_ess), gain, -np.inf)
+            best = supported.argmax(axis=0)
+            ok = np.isfinite(supported.max(axis=0))
+            pol[node, ok] = best[ok]
     br_value_in_sample = train(pol)
 
     # held-out: fresh deals, natural sampling
@@ -104,7 +114,7 @@ def best_response(s, seat, train_deals, eval_deals, eps=0.1, min_ess=MIN_ESS, se
     rare_gain, rare_ci = _ci(out[:, 2].sum(), out[:, 4].sum(), n_eval)
 
     report = dict(
-        seat=int(seat), train_deals=n_train, eval_deals=n_eval, eps=eps, min_ess=min_ess, seed=seed,
+        seat=int(seat), train_deals=n_train, eval_deals=n_eval, eps=eps, min_ess=min_ess, z=z, seed=seed,
         held_out=dict(gain=100 * gain, ci95=100 * ci,
                       label="held-out: unbiased for the policy found, so a lower bound on the best-response gain"),
         in_sample=dict(gain=100 * (br_value_in_sample - avg_value_in_sample),
@@ -125,6 +135,7 @@ def _coverage(flat, avg, pol, h, t, n, min_ess):
     priced = ess >= min_ess
     own = np.where(t.wsum[nodes] > 0, t.msum[nodes] / np.maximum(t.wsum[nodes], 1e-300), 0.0)
     rare_pick = np.zeros_like(priced)
+    switched = pol[nodes] >= 0
     for i, node in enumerate(nodes):
         f = flat.node_first[node]
         p = pol[node]
@@ -153,6 +164,7 @@ def _coverage(flat, avg, pol, h, t, n, min_ess):
     visits = t.vcnt[nodes].sum()
     return dict(
         coverage=dict(priced_decision_share=float(mass[priced].sum() / total), median_ess_by_decision=median_ess,
+                      switched_decision_share=float(mass[switched].sum() / total),
                       decisions_per_deal=float(total),
                       label="share of the seat's naturally occurring decision probability whose information set "
                             f"has effective sample size >= {min_ess}"),
