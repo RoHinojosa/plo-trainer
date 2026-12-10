@@ -31,7 +31,7 @@ Recorded in `data/baseline-v1/meta.json` under `provenance`; the solver settings
 | Item | Value |
 |---|---|
 | Name | Six-max PLO4 Preflop Baseline v1 |
-| Source | commit `96c0ebaddc1b333d11316ce0bb9363f2fc93bdac`, branch `build/stabilize-solver`, no uncommitted changes |
+| Source | commit `a3659983e7465ca54e4370e5ce32d5648d6a36fb` ("Baseline v1 run script"), branch `build/stabilize-solver`, no uncommitted changes. The solve recorded it as `96c0ebaddc1b333d11316ce0bb9363f2fc93bdac`. On 2026-12-10 the history was rewritten to replace the author email before publishing, which changed every commit ID but no file: both commits have the same file tree, `8903f7bc6e1827380e4c42ee1710e364af9a69c9`. The old history is kept in `data/history-before-email-rewrite.bundle`. |
 | Command | `plo/solve.py --out data/baseline-v1 --name "Six-max PLO4 Preflop Baseline v1" --seed 1001 --deals 1800000000 --minutes 57 --keep-every 300000000` (from `tools/baseline_v1.sh`) |
 | Regret rule / average | signed cumulative regret / plain visit-weighted average (the linear-weighted average is also saved, unused) |
 | Deals | 1,801,971,168 in 901 batches of about 2,000,000 (96 work units per batch), 4 boards per deal |
@@ -171,7 +171,7 @@ The plain average still carries the early batches, when the strategy limped far 
 ## Reproduce
 
 ```bash
-git checkout 96c0eba
+git checkout a365998                            # recorded in the solve as 96c0eba, same files
 bash tools/baseline_v1.sh                       # solve (45 minutes) + validation, about 2.5 hours in all
 .venv/bin/python tools/summarize_validation.py solution reports/validation/baseline-v1-40m.json reports/validation/baseline-v1-120m.json reports/validation/trial-s1-120m.json
 ```
