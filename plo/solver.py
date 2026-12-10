@@ -17,16 +17,16 @@ CHUNKS = 96            # work units per batch; the thread pool picks them up
 
 
 class Solver:
-    def __init__(self, flat: Flat, game, val, seed=1, opts=kernel.RM_PLUS):
+    def __init__(self, flat: Flat, game, val, seed=1, opts=0):
         self.flat, self.game, self.val, self.seed = flat, game, val, seed
-        self.opts = opts                          # kernel.RM_PLUS / REACH_AVG / COUNT bits
+        self.opts = opts                          # 0 = signed regret (production); kernel.RM_PLUS / REACH_AVG / COUNT bits
         self.vis = np.zeros((1, 1), np.int32)     # shared visit counts, only with kernel.COUNT
         self.tally = np.zeros(1)                  # private visit counts per chunk, only with kernel.COUNT
         self.counted = np.zeros(2)                # running totals with kernel.COUNT: (shared table, private counts)
         self.regret = np.zeros((flat.n_actions, flat.n_columns), np.float32)
         self.strat = np.zeros((flat.n_actions, flat.n_columns), np.float32)
         self.strat_lin = np.zeros_like(self.strat)    # same average, later batches weighted more (batch number)
-        self.linear = True                        # which average() returns; old folders without strat_lin.npy load as plain
+        self.linear = False                       # which average() returns: plain visit-weighted (production) or linear
         self.iterations = 0                       # deals completed (each deal walks once per player)
         self.batches = 0
         self.ctab = class_table() if game == kernel.OMAHA else np.zeros(1, np.int16)
@@ -61,14 +61,17 @@ class Solver:
             out[a:a + n, ~seen] = 1.0 / n
         return out
 
-    def save(self, folder, settings):
+    def save(self, folder, settings, provenance=None):
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         np.save(folder / "regret.npy", self.regret)
         np.save(folder / "strat.npy", self.strat)
         np.save(folder / "strat_lin.npy", self.strat_lin)
         meta = dict(version=VERSION, iterations=self.iterations, batches=self.batches,
-                    seed=self.seed, opts=int(self.opts), settings=settings)
+                    seed=self.seed, opts=int(self.opts), average="linear" if self.linear else "plain",
+                    settings=settings)
+        if provenance:
+            meta["provenance"] = provenance
         (folder / "meta.json").write_text(json.dumps(meta, indent=1))
 
     def load(self, folder):
@@ -77,8 +80,8 @@ class Solver:
         self.strat = np.load(folder / "strat.npy")
         lin = folder / "strat_lin.npy"
         self.strat_lin = np.load(lin) if lin.exists() else np.zeros_like(self.strat)
-        self.linear = lin.exists()
         meta = json.loads((folder / "meta.json").read_text())
+        self.linear = meta["average"] == "linear" if "average" in meta else lin.exists()    # older folders: as saved then
         self.iterations, self.batches = meta["iterations"], meta["batches"]
         self.opts = meta.get("opts", kernel.RM_PLUS)
         return meta
@@ -95,7 +98,7 @@ def preflop(cfg: Config, seed=1, boards_per_deal=4) -> Solver:
     return Solver(flat, kernel.OMAHA, val, seed)
 
 
-def small_game(flat, game, seed=1, opts=kernel.RM_PLUS) -> Solver:
+def small_game(flat, game, seed=1, opts=0) -> Solver:
     val = (1, 0.0, 1.0, np.zeros(2, np.int64), np.ones((2, 3)), np.zeros(flat.n_columns, np.int8))
     return Solver(flat, game, val, seed, opts)
 

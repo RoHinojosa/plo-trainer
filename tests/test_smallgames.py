@@ -1,4 +1,8 @@
-"""Kuhn and Leduc through the same kernel as the real tree, against their known values."""
+"""Kuhn and Leduc through the same kernel as the real tree, against their known values.
+
+The `kuhn` and `leduc` fixtures use regret matching+ with the linear average (kept as an experimental option);
+the `*_signed` ones use the production default, signed regret with the plain visit-weighted average.
+"""
 import numpy as np
 import pytest
 
@@ -18,7 +22,8 @@ def averaged(solver):
 
 @pytest.fixture(scope="module")
 def kuhn():
-    s = small_game(smallgames.kuhn_flat(), kernel.KUHN, seed=1)
+    s = small_game(smallgames.kuhn_flat(), kernel.KUHN, seed=1, opts=kernel.RM_PLUS)
+    s.linear = True
     for _ in range(30):
         s.run(100_000, chunks=8)
     return s
@@ -26,10 +31,39 @@ def kuhn():
 
 @pytest.fixture(scope="module")
 def leduc():
-    s = small_game(smallgames.leduc_flat(), kernel.LEDUC, seed=2)
+    s = small_game(smallgames.leduc_flat(), kernel.LEDUC, seed=2, opts=kernel.RM_PLUS)
+    s.linear = True
     for _ in range(100):
         s.run(100_000, chunks=8)
     return s
+
+
+@pytest.fixture(scope="module")
+def kuhn_signed():
+    s = small_game(smallgames.kuhn_flat(), kernel.KUHN, seed=1)          # production default
+    s.run(1_000_000, chunks=1)
+    return s
+
+
+@pytest.fixture(scope="module")
+def leduc_signed():
+    s = small_game(smallgames.leduc_flat(), kernel.LEDUC, seed=2)        # production default
+    for _ in range(4):
+        s.run(1_000_000, chunks=1)
+    return s
+
+
+def test_the_default_is_signed_regret_with_the_plain_average(kuhn_signed):
+    assert kuhn_signed.opts == 0 and not kuhn_signed.linear
+
+
+@pytest.mark.parametrize("game, target, tol, gap", [("kuhn", smallgames.KUHN_VALUE, 0.003, 0.01),
+                                                   ("leduc", smallgames.LEDUC_VALUE, 0.005, 0.05)])
+def test_production_default_solves_kuhn_and_leduc(game, target, tol, gap, request):
+    s = request.getfixturevalue(f"{game}_signed")
+    deals = smallgames.kuhn_deals if game == "kuhn" else smallgames.leduc_deals
+    assert smallgames.exact_value(s.flat, averaged(s), deals) == pytest.approx(target, abs=tol)
+    assert max(smallgames.best_response_gain(s.flat, averaged(s), deals, p) for p in (0, 1)) < gap
 
 
 def test_kuhn_value_is_minus_one_eighteenth(kuhn):
@@ -94,3 +128,15 @@ def test_one_work_unit_loses_no_updates():
     s = small_game(smallgames.kuhn_flat(2), kernel.KUHN, seed=1, opts=kernel.RM_PLUS | kernel.COUNT)
     s.run(50_000, chunks=1)
     assert s.lost_updates() == 0.0
+
+
+def test_a_saved_folder_keeps_its_rule_average_and_provenance(tmp_path):
+    s = small_game(smallgames.kuhn_flat(), kernel.KUHN, seed=4)
+    s.run(10_000, chunks=1)
+    s.save(tmp_path, settings={}, provenance=dict(name="test", source=dict(commit="abc")))
+    t = small_game(smallgames.kuhn_flat(), kernel.KUHN, opts=kernel.RM_PLUS)
+    t.linear = True
+    meta = t.load(tmp_path)
+    assert (t.opts, t.linear, meta["average"]) == (0, False, "plain")
+    assert meta["provenance"]["source"]["commit"] == "abc"
+    np.testing.assert_array_equal(t.average(), s.average())

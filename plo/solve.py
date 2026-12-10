@@ -2,14 +2,32 @@
 
     .venv/bin/python -m plo.solve --out data/run-30-s1 --minutes 30 --seed 1
 
-Run it again with the same --out to continue where it stopped.
+Run it again with the same --out to continue where it stopped. Production default: signed cumulative
+regret with the plain visit-weighted average; `--regret plus` (regret matching+) and `--average linear`
+are kept as experimental options. Every save records the source commit, versions and solver settings in
+meta.json; `--keep-every` also leaves a full copy of the tables at regular deal counts in checkpoints/.
 """
 import argparse
+import platform
+import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
 
+import numba
+import numpy as np
+
 from plo import config, kernel, solver
+
+
+def source():
+    """Commit the code runs from, and whether tracked files differ from it."""
+    root = Path(__file__).resolve().parent.parent
+    git = lambda *a: subprocess.run(["git", *a], cwd=root, capture_output=True, text=True).stdout.rstrip()
+    changed = git("status", "--porcelain", "--untracked-files=no")
+    return dict(commit=git("rev-parse", "HEAD"), branch=git("branch", "--show-current"),
+                uncommitted_changes=changed.splitlines())
 
 
 def main():
@@ -17,8 +35,12 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--minutes", type=float, default=1e9, help="stop after this long (this session)")
     ap.add_argument("--deals", type=int, help="stop once this many deals are solved in total")
-    ap.add_argument("--regret", choices=["plus", "signed"], default="plus",
-                    help="plus: regret matching+ (current default); signed: signed cumulative regret")
+    ap.add_argument("--regret", choices=["signed", "plus"], default="signed",
+                    help="signed: signed cumulative regret (production); plus: regret matching+ (experimental)")
+    ap.add_argument("--average", choices=["plain", "linear"], default="plain",
+                    help="plain: visit-weighted average (production); linear: later batches weighted more")
+    ap.add_argument("--name", help="what this solution is called, stored in meta.json")
+    ap.add_argument("--keep-every", type=int, help="also keep a full copy of the tables every this many deals")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--depth", type=float, help="stack in bb; default from config.toml")
     ap.add_argument("--batch", type=int, default=2_000_000, help="deals per batch")
@@ -29,12 +51,25 @@ def main():
     cfg = config.load(**overrides)
     s = solver.preflop(cfg, seed=args.seed)
     s.opts = kernel.RM_PLUS if args.regret == "plus" else 0
+    s.linear = args.average == "linear"
     out = Path(args.out)
     if (out / "meta.json").exists():
         meta = s.load(out)
         print(f"resumed from {out}: {s.iterations:,} deals, seed {meta['seed']}", flush=True)
         s.seed = meta["seed"]
     settings = dict(cfg.__dict__, seats=list(cfg.seats))
+    provenance = dict(
+        name=args.name, source=source(), command=sys.argv, started=f"{datetime.now():%Y-%m-%d %H:%M:%S}",
+        regret="plus" if s.opts & kernel.RM_PLUS else "signed", average="linear" if s.linear else "plain",
+        deals_per_batch=args.batch, work_units_per_batch=solver.CHUNKS, boards_per_deal=int(s.val[0]),
+        deal_seeds=f"batch b (from 0), work unit u: seed * 1,000,000 + b * 1,000 + u (seed {s.seed})",
+        versions=dict(python=platform.python_version(), numpy=np.__version__, numba=numba.__version__),
+        host=platform.node())
+    if (out / "meta.json").exists():
+        provenance["resumed_from"] = meta.get("provenance")
+    if provenance["source"]["uncommitted_changes"]:
+        print("warning: tracked files differ from the recorded commit", flush=True)
+    next_keep = None if not args.keep_every else (s.iterations // args.keep_every + 1) * args.keep_every
     print(f"{datetime.now():%H:%M:%S} {len(cfg.seats)} seats, {cfg.stack_bb:g}bb, "
           f"{s.flat.n_actions:,} actions, {len(s.flat.node_nact):,} decision points", flush=True)
 
@@ -45,10 +80,14 @@ def main():
         s.run(args.batch)
         print(f"{datetime.now():%H:%M:%S} batch {s.batches}: {s.iterations:,} deals, "
               f"{args.batch / (time.time() - t0):,.0f} deals/s", flush=True)
+        if next_keep and s.iterations >= next_keep:
+            s.save(out / "checkpoints" / f"{s.iterations:013d}", settings, provenance)
+            next_keep += args.keep_every
         if time.time() - last_save > args.save_every * 60:
-            s.save(out, settings)
+            s.save(out, settings, provenance)
             last_save = time.time()
-    s.save(out, settings)
+    provenance["finished"] = f"{datetime.now():%Y-%m-%d %H:%M:%S}"
+    s.save(out, settings, provenance)
     print(f"saved {out}", flush=True)
 
 
