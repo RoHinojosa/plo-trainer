@@ -139,3 +139,9 @@ Full write-up: `reports/validation.md`. The best response works backwards over e
 On the 30bb tree, at equal budgets (300M deals, three seeds, identical validation), the sum of held-out gains over the six seats is: signed regret with plain average 5.6 bb/100; RM+ with linear average (current default) 30.6; RM+ with plain average 49.2. The production solution (RM+, plain, 2.5 billion deals) is 12.4. Coverage is weakest at the last decision in a hand and for the big blind (52% priced with signed regret). Rare branches show no hidden profit; switches there cost about 0.03 bb/100 per seat, from passing the two-standard-error bar by luck.
 
 Recommendation: signed regrets with the plain average become the default; RM+ stays as an option. **Not changed until the owner decides.**
+
+## 2026-12-09: signed regret is the production default; Baseline v1
+
+The owner approved the switch. `plo.solve` now defaults to signed cumulative regret with the plain visit-weighted average (`--regret signed --average plain`). RM+ and the linear average stay available (`--regret plus`, `--average linear`). Each solve records its source commit, command, seeds, rule, versions and host in `meta.json`. `--keep-every` keeps full checkpoint copies.
+
+**Six-max PLO4 Preflop Baseline v1** (`data/baseline-v1`, report `reports/baseline_v1.md`): 1.80 billion deals in 45 minutes from commit 96c0eba, seed 1001. Held-out best-response gain summed over six seats: 1.76 ± 0.16 bb/100 at 120M training deals (0.70 ± 0.23 at the Step 2 budget), against 22.33 ± 0.33 for the RM+ solution `trial-s1` at the same settings. These are lower bounds that rise with the validation budget. BB coverage 67–82%, BB last decisions 0–4% priced. Limps still drifting down slowly at the end. `trial-s1` is kept unchanged as the comparison baseline (checksums verified). Not a full PLO4 solution: heuristic flop value and restricted betting remain.

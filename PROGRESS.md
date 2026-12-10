@@ -2,9 +2,11 @@
 
 ## Where we stopped
 
-**Revised plan in progress (PLAN.md, "Revised plan").** Steps 1 and 2 are done on branch `build/stabilize-solver`: see `reports/stabilization.md` and `reports/validation.md`. **Waiting for the owner:** switch the production default to signed regrets? (Recommended: at 300M deals, the sum of held-out best-response gains is 5.6 bb/100 for signed regret, against 30.6 for the current RM+ with linear average and 12.4 for the 2.5-billion-deal production solution.) The Phase 3 trainer is parked on `build/phase-3`.
+**Revised plan in progress (PLAN.md, "Revised plan").** Steps 1, 2 and the Baseline v1 production run are done on branch `build/stabilize-solver`: see `reports/stabilization.md`, `reports/validation.md` and `reports/baseline_v1.md`. Signed regret with the plain average is now the default. **Waiting for the owner to review Baseline v1** before the next major phase starts. The Phase 3 trainer is parked on `build/phase-3`.
 
-New tools: `plo/validate.py` (best response per seat, held-out lower bound with 95% interval), `tools/summarize_validation.py` (report tables), `tools/hand_history.py` (plays out sample hands with any solved strategy; hands end at the flop).
+Baseline v1: `data/baseline-v1` (1.80 billion deals, 3 GB plus 18 GB of checkpoints), held-out gain summed over seats 1.76 ± 0.16 bb/100 against 22.33 for the old RM+ solution `data/trial-s1` (kept as the comparison baseline). Rerun everything: `bash tools/baseline_v1.sh` (about 2.5 hours).
+
+Tools: `plo/validate.py` (best response per seat, held-out lower bound with 95% interval), `tools/summarize_validation.py` (report tables; `solution FILE...` for one solution), `tools/hand_history.py` (plays out sample hands with any solved strategy; hands end at the flop).
 
 Read `reports/phase2.md` first (results, public-figure comparison, how far from settled).
 
@@ -34,8 +36,9 @@ Trainer built on branch `build/phase-3`: `make trainer`, then open http://127.0.
 
 ## Open items for the owner
 
-- **Faster averaging is built and tested** on branch `build/linear-averaging` (cut from `build/phase-2`): about half the gain-by-deviating at the same number of deals (mean 6.8 to 3.6 bb/100 after 10 minutes). Needs a merge decision. For Phase 3, solve a fresh folder with it for a longer time (owner OK needed if over an hour).
-- **Limps look too common** (UTG 7.3% after the longer solve, down from 11.5%, vs under 0.5% in one public source). Part of it was under-solving; the rest is probably the guessed flop values, not fixable before Phase 5. Do we keep limps in the trainer's first 48 spots? My pick: yes, but flag them as "v0 estimate, least trusted".
+- **Linear averaging** (branch `build/linear-averaging`) is superseded: it helps only with RM+, and signed regret with the plain average beats both. It is kept as an option on `build/stabilize-solver`.
+- **Limps look too common** (UTG 3.5% in Baseline v1, down from 7.3% with RM+, vs under 0.5% in one public source, and still falling slowly). The rest is probably the guessed flop values, not fixable before Phase 5. Do we keep limps in the trainer's first 48 spots? My pick: yes, but flag them as "v0 estimate, least trusted".
+- **Checkpoint disk use.** Baseline v1 keeps 18 GB of checkpoints (the 1.8B copy duplicates the final solution). Disk has 1.3 TB free; nothing deleted. Remove the duplicate later? Needs the owner's OK.
 - **Local model.** `qwen3:30b` thinks aloud and failed the 18-of-20 test on log summaries. Phase 3's per-hand "why" lines and the leak report need a different setup. My pick: when we reach Phase 3, try the model's thinking switch via a different Ollama call or ask to download a smaller model.
 - Merge `build/phase-2` into `main`? Delete `probes/tree_probe.py`?
 

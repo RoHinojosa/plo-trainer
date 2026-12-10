@@ -1,9 +1,11 @@
 """Tables for the step 2 report from reports/validation/*.json (written by plo.validate).
 
     .venv/bin/python tools/summarize_validation.py [reports/validation]
+    .venv/bin/python tools/summarize_validation.py solution reports/validation/baseline-v1-40m.json [...]
 
 Prints markdown: regret matching+ (plain and linear average) vs signed regret per seat (mean and spread over seeds), coverage,
 importance weights, coverage by later decisions, the planted leak and the production reference.
+With `solution`, one block per file instead: every seat with interval, coverage, ESS and weights.
 """
 import json
 import sys
@@ -12,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 SEATS = ["UTG", "HJ", "CO", "BTN", "SB", "BB"]
-RULES = {"plus": "RM+, plain average", "pluslin": "RM+, linear average (current default)",
+RULES = {"plus": "RM+, plain average", "pluslin": "RM+, linear average (previous default)",
          "signed": "Signed regret, plain average"}
 
 
@@ -29,7 +31,38 @@ def ms(xs, fmt="{:.2f}"):
     return (fmt + " ± " + fmt).format(xs.mean(), xs.std(ddof=1)) if len(xs) > 1 else fmt.format(xs[0])
 
 
+def solution(paths):
+    for path in paths:
+        d = json.loads(Path(path).read_text())
+        res = by_seat(d)
+        r0 = d["results"][0]
+        print(f"### {path}: {d['solution_deals']:,} solution deals; validation {r0['train_deals']:,} training and "
+              f"{r0['eval_deals']:,} held-out deals per seat, {r0['eps']:.0%} uniform, seed {r0['seed']}\n")
+        print("| Seat | Held-out gain ± 95% | In-sample (biased up) | Priced share | Median ESS | Switched share "
+              "| Rare-branch part | Largest weight | ESS per visit |")
+        print("|---|---|---|---|---|---|---|---|---|")
+        for seat in SEATS:
+            r = res[seat]
+            h, c, w, rb = r["held_out"], r["coverage"], r["weights"], r["rare_branch"]
+            print(f"| {seat} | {h['gain']:.2f} ± {h['ci95']:.2f} | {r['in_sample']['gain']:.2f} | "
+                  f"{100 * c['priced_decision_share']:.0f}% | {c['median_ess_by_decision']:.0f} | "
+                  f"{100 * c['switched_decision_share']:.0f}% | {rb['gain']:+.3f} ± {rb['ci95']:.3f} | "
+                  f"{w['max_weight']:.1f} | {w['ess_per_visit']:.2f} |")
+        half = np.sqrt(sum(res[s]["held_out"]["ci95"] ** 2 for s in SEATS))
+        print(f"| **Sum** | {sum(res[s]['held_out']['gain'] for s in SEATS):.2f} ± {half:.2f} | "
+              f"{sum(res[s]['in_sample']['gain'] for s in SEATS):.2f} | | | | | | |\n")
+        print("Priced share by later decisions (height 0 = the seat's last decision in the hand):\n")
+        print("| Seat | " + " | ".join(f"height {lv['height']}: share / priced" for lv in res["UTG"]["levels"]) + " |")
+        print("|---|" + "---|" * len(res["UTG"]["levels"]))
+        for seat in SEATS:
+            print(f"| {seat} | " + " | ".join(f"{100 * lv['decision_share']:.1f}% / {100 * lv['priced_share']:.0f}%"
+                                             for lv in res[seat]["levels"]) + " |")
+        print()
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "solution":
+        return solution(sys.argv[2:])
     data = load(sys.argv[1] if len(sys.argv) > 1 else "reports/validation")
     runs = {rule: [by_seat(v) for k, v in data.items() if k.startswith(f"cmp-{rule}-")] for rule in RULES}
     runs = {rule: v for rule, v in runs.items() if v}
