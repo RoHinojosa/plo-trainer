@@ -1,0 +1,568 @@
+{
+ "folder": "data/cmp-plus-s11",
+ "solution_deals": 301995168,
+ "opts": 1,
+ "average": "plain",
+ "plant": null,
+ "units": "bb per 100 hands",
+ "results": [
+  {
+   "seat": 0,
+   "train_deals": 39999936,
+   "eval_deals": 39999936,
+   "eps": 0.3,
+   "min_ess": 30,
+   "z": 2.0,
+   "seed": 11,
+   "held_out": {
+    "gain": 5.947052947915419,
+    "ci95": 0.2910096896482711,
+    "label": "held-out: unbiased for the policy found, so a lower bound on the best-response gain"
+   },
+   "in_sample": {
+    "gain": 7.3060214700358115,
+    "label": "in-sample: biased upward (the same deals chose and scored the policy)"
+   },
+   "rare_branch": {
+    "deal_share": 0.0,
+    "gain": 0.0,
+    "ci95": 0.0,
+    "label": "part of the held-out gain from deals where the policy took an action avg plays less than 5% of the time"
+   },
+   "coverage": {
+    "priced_decision_share": 0.8585410404179182,
+    "median_ess_by_decision": 1884.0,
+    "switched_decision_share": 0.5867294478092651,
+    "decisions_per_deal": 1.210040957238971,
+    "label": "share of the seat's naturally occurring decision probability whose information set has effective sample size >= 30"
+   },
+   "weights": {
+    "mean_weight_per_visit": 0.9258917895984983,
+    "max_weight": 4.2186784744262695,
+    "ess_per_visit": 0.8421564277407387
+   },
+   "levels": [
+    {
+     "height": 0,
+     "nodes": 849,
+     "decision_share": 0.10395313501381187,
+     "priced_share": 0.12905560731777205,
+     "natural_reach": 1.0890391377289144,
+     "sampled_reach": 1.2950442470707952
+    },
+    {
+     "height": 1,
+     "nodes": 94,
+     "decision_share": 0.0696290739051625,
+     "priced_share": 0.26867389318690654,
+     "natural_reach": 0.5249618462285848,
+     "sampled_reach": 0.5281811950899121
+    },
+    {
+     "height": 2,
+     "nodes": 1,
+     "decision_share": 0.8264177910810256,
+     "priced_share": 1.0,
+     "natural_reach": 0.9999996249993999,
+     "sampled_reach": 0.99999929999888
+    }
+   ],
+   "own_reach_buckets": [
+    {
+     "own_reach": "0%-1%",
+     "cells": 2701312,
+     "decision_share": 0.0011030456856519699,
+     "priced_share": 0.11494077406299995,
+     "rare_pick_cells": 1
+    },
+    {
+     "own_reach": "1%-10%",
+     "cells": 4696798,
+     "decision_share": 0.02472454309532162,
+     "priced_share": 0.16714612535019,
+     "rare_pick_cells": 1
+    },
+    {
+     "own_reach": "10%-50%",
+     "cells": 2026894,
+     "decision_share": 0.07340795610544834,
+     "priced_share": 0.17663823851235785,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "50%-100%",
+     "cells": 621943,
+     "decision_share": 0.9007644551135776,
+     "priced_share": 0.9340010999303977,
+     "rare_pick_cells": 0
+    }
+   ],
+   "seat_name": "UTG"
+  },
+  {
+   "seat": 1,
+   "train_deals": 39999936,
+   "eval_deals": 39999936,
+   "eps": 0.3,
+   "min_ess": 30,
+   "z": 2.0,
+   "seed": 11,
+   "held_out": {
+    "gain": 8.933359873686388,
+    "ci95": 0.29187503547643934,
+    "label": "held-out: unbiased for the policy found, so a lower bound on the best-response gain"
+   },
+   "in_sample": {
+    "gain": 11.376078085464753,
+    "label": "in-sample: biased upward (the same deals chose and scored the policy)"
+   },
+   "rare_branch": {
+    "deal_share": 0.0,
+    "gain": 0.0,
+    "ci95": 0.0,
+    "label": "part of the held-out gain from deals where the policy took an action avg plays less than 5% of the time"
+   },
+   "coverage": {
+    "priced_decision_share": 0.8619254506992038,
+    "median_ess_by_decision": 962.9432009136034,
+    "switched_decision_share": 0.5669517429207483,
+    "decisions_per_deal": 1.1983712557296828,
+    "label": "share of the seat's naturally occurring decision probability whose information set has effective sample size >= 30"
+   },
+   "weights": {
+    "mean_weight_per_visit": 0.9298522517704343,
+    "max_weight": 4.552803039550781,
+    "ess_per_visit": 0.7998696035396814
+   },
+   "levels": [
+    {
+     "height": 0,
+     "nodes": 912,
+     "decision_share": 0.11461221474024155,
+     "priced_share": 0.10669229243167606,
+     "natural_reach": 1.0926893872288153,
+     "sampled_reach": 1.295348772558036
+    },
+    {
+     "height": 1,
+     "nodes": 81,
+     "decision_share": 0.05095288353664412,
+     "priced_share": 0.299713000123518,
+     "natural_reach": 0.40216244312818905,
+     "sampled_reach": 0.38767444527911243
+    },
+    {
+     "height": 2,
+     "nodes": 3,
+     "decision_share": 0.8344349017231144,
+     "priced_share": 0.9999892950967032,
+     "natural_reach": 0.9999630016060725,
+     "sampled_reach": 0.9999996249994
+    }
+   ],
+   "own_reach_buckets": [
+    {
+     "own_reach": "0%-1%",
+     "cells": 1526978,
+     "decision_share": 0.0006890223108982022,
+     "priced_share": 0.1107876947198884,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "1%-10%",
+     "cells": 5785251,
+     "decision_share": 0.02795180478836245,
+     "priced_share": 0.13340577538931203,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "10%-50%",
+     "cells": 2940125,
+     "decision_share": 0.07212095890069387,
+     "priced_share": 0.1644552135662047,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "50%-100%",
+     "cells": 885991,
+     "decision_share": 0.8992382140000454,
+     "priced_share": 0.9410849121407453,
+     "rare_pick_cells": 0
+    }
+   ],
+   "seat_name": "HJ"
+  },
+  {
+   "seat": 2,
+   "train_deals": 39999936,
+   "eval_deals": 39999936,
+   "eps": 0.3,
+   "min_ess": 30,
+   "z": 2.0,
+   "seed": 11,
+   "held_out": {
+    "gain": 11.974402383249375,
+    "ci95": 0.298638234596693,
+    "label": "held-out: unbiased for the policy found, so a lower bound on the best-response gain"
+   },
+   "in_sample": {
+    "gain": 16.434175067530347,
+    "label": "in-sample: biased upward (the same deals chose and scored the policy)"
+   },
+   "rare_branch": {
+    "deal_share": 0.0,
+    "gain": 0.0,
+    "ci95": 0.0,
+    "label": "part of the held-out gain from deals where the policy took an action avg plays less than 5% of the time"
+   },
+   "coverage": {
+    "priced_decision_share": 0.8639004376943632,
+    "median_ess_by_decision": 330.3124972043961,
+    "switched_decision_share": 0.5088404800994222,
+    "decisions_per_deal": 1.1880382289146674,
+    "label": "share of the seat's naturally occurring decision probability whose information set has effective sample size >= 30"
+   },
+   "weights": {
+    "mean_weight_per_visit": 0.9394291784375078,
+    "max_weight": 4.76594352722168,
+    "ess_per_visit": 0.7672899640288579
+   },
+   "levels": [
+    {
+     "height": 0,
+     "nodes": 1058,
+     "decision_share": 0.12194610008320578,
+     "priced_share": 0.09459945000015946,
+     "natural_reach": 1.066186245723223,
+     "sampled_reach": 1.2410171356274171
+    },
+    {
+     "height": 1,
+     "nodes": 71,
+     "decision_share": 0.09265811633642647,
+     "priced_share": 0.7268999969949502,
+     "natural_reach": 0.3611043948472343,
+     "sampled_reach": 0.3987585130136208
+    },
+    {
+     "height": 2,
+     "nodes": 6,
+     "decision_share": 0.7853957835803677,
+     "priced_share": 0.9995103559529019,
+     "natural_reach": 0.9330802866518666,
+     "sampled_reach": 0.8727830214528344
+    }
+   ],
+   "own_reach_buckets": [
+    {
+     "own_reach": "0%-1%",
+     "cells": 789997,
+     "decision_share": 0.00043290366424867706,
+     "priced_share": 0.13549978391932468,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "1%-10%",
+     "cells": 6368293,
+     "decision_share": 0.0293936976855044,
+     "priced_share": 0.10982102462500148,
+     "rare_pick_cells": 1
+    },
+    {
+     "own_reach": "10%-50%",
+     "cells": 4451035,
+     "decision_share": 0.07258189350005531,
+     "priced_share": 0.14511536148839194,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "50%-100%",
+     "cells": 1009990,
+     "decision_share": 0.8975915051501917,
+     "priced_share": 0.9470688846248002,
+     "rare_pick_cells": 0
+    }
+   ],
+   "seat_name": "CO"
+  },
+  {
+   "seat": 3,
+   "train_deals": 39999936,
+   "eval_deals": 39999936,
+   "eps": 0.3,
+   "min_ess": 30,
+   "z": 2.0,
+   "seed": 11,
+   "held_out": {
+    "gain": 11.891360159631931,
+    "ci95": 0.3175372618391645,
+    "label": "held-out: unbiased for the policy found, so a lower bound on the best-response gain"
+   },
+   "in_sample": {
+    "gain": 18.363369940833874,
+    "label": "in-sample: biased upward (the same deals chose and scored the policy)"
+   },
+   "rare_branch": {
+    "deal_share": 4.2025067240107584e-05,
+    "gain": -0.0015606852982211297,
+    "ci95": 0.0015933197134777115,
+    "label": "part of the held-out gain from deals where the policy took an action avg plays less than 5% of the time"
+   },
+   "coverage": {
+    "priced_decision_share": 0.8103810544727184,
+    "median_ess_by_decision": 120.84810668932761,
+    "switched_decision_share": 0.4085795916860291,
+    "decisions_per_deal": 1.175509573223496,
+    "label": "share of the seat's naturally occurring decision probability whose information set has effective sample size >= 30"
+   },
+   "weights": {
+    "mean_weight_per_visit": 0.9624960477595266,
+    "max_weight": 4.98600959777832,
+    "ess_per_visit": 0.7430203715997278
+   },
+   "levels": [
+    {
+     "height": 0,
+     "nodes": 1220,
+     "decision_share": 0.1306841773813264,
+     "priced_share": 0.08919572828154737,
+     "natural_reach": 0.9852160925688075,
+     "sampled_reach": 1.1029505897209435
+    },
+    {
+     "height": 1,
+     "nodes": 66,
+     "decision_share": 0.16434317975138701,
+     "priced_share": 0.6326620313133232,
+     "natural_reach": 0.3666730475656682,
+     "sampled_reach": 0.45404035146456234
+    },
+    {
+     "height": 2,
+     "nodes": 11,
+     "decision_share": 0.7049726428672866,
+     "priced_share": 0.9855005030217919,
+     "natural_reach": 0.8287022507303916,
+     "sampled_reach": 0.708567858708574
+    }
+   ],
+   "own_reach_buckets": [
+    {
+     "own_reach": "0%-1%",
+     "cells": 370871,
+     "decision_share": 0.00023748337082775975,
+     "priced_share": 0.18404316815305943,
+     "rare_pick_cells": 1
+    },
+    {
+     "own_reach": "1%-10%",
+     "cells": 5828378,
+     "decision_share": 0.027712824892591803,
+     "priced_share": 0.09755010435173972,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "10%-50%",
+     "cells": 5686661,
+     "decision_share": 0.07338909937382837,
+     "priced_share": 0.11823815154268401,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "50%-100%",
+     "cells": 1188586,
+     "decision_share": 0.8986605923627519,
+     "priced_share": 0.8890526341726626,
+     "rare_pick_cells": 3
+    }
+   ],
+   "seat_name": "BTN"
+  },
+  {
+   "seat": 4,
+   "train_deals": 39999936,
+   "eval_deals": 39999936,
+   "eps": 0.3,
+   "min_ess": 30,
+   "z": 2.0,
+   "seed": 11,
+   "held_out": {
+    "gain": 7.331481362144279,
+    "ci95": 0.34178953754056757,
+    "label": "held-out: unbiased for the policy found, so a lower bound on the best-response gain"
+   },
+   "in_sample": {
+    "gain": 13.00568202259873,
+    "label": "in-sample: biased upward (the same deals chose and scored the policy)"
+   },
+   "rare_branch": {
+    "deal_share": 2.3225037160059455e-05,
+    "gain": -0.0009092176059241003,
+    "ci95": 0.001037839833802147,
+    "label": "part of the held-out gain from deals where the policy took an action avg plays less than 5% of the time"
+   },
+   "coverage": {
+    "priced_decision_share": 0.6518579757329773,
+    "median_ess_by_decision": 48.91534168362727,
+    "switched_decision_share": 0.2870019526763951,
+    "decisions_per_deal": 1.1770729480712492,
+    "label": "share of the seat's naturally occurring decision probability whose information set has effective sample size >= 30"
+   },
+   "weights": {
+    "mean_weight_per_visit": 0.9968512850209612,
+    "max_weight": 4.775808811187744,
+    "ess_per_visit": 0.7269008062949227
+   },
+   "levels": [
+    {
+     "height": 0,
+     "nodes": 1384,
+     "decision_share": 0.14183847887448867,
+     "priced_share": 0.053444084767390085,
+     "natural_reach": 0.809126126378264,
+     "sampled_reach": 0.8809923845878153
+    },
+    {
+     "height": 1,
+     "nodes": 92,
+     "decision_share": 0.5226644103916287,
+     "priced_share": 0.6538564196997887,
+     "natural_reach": 0.7066927651158961,
+     "sampled_reach": 0.724261883819014
+    },
+    {
+     "height": 2,
+     "nodes": 11,
+     "decision_share": 0.33549711073388255,
+     "priced_share": 0.9017367312040074,
+     "natural_reach": 0.3949045732009175,
+     "sampled_reach": 0.31150452340723744
+    }
+   ],
+   "own_reach_buckets": [
+    {
+     "own_reach": "0%-1%",
+     "cells": 102122,
+     "decision_share": 5.1327783216794404e-05,
+     "priced_share": 0.1517179466812245,
+     "rare_pick_cells": 1
+    },
+    {
+     "own_reach": "1%-10%",
+     "cells": 3948284,
+     "decision_share": 0.019913693060202988,
+     "priced_share": 0.1048864123072248,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "10%-50%",
+     "cells": 6468010,
+     "decision_share": 0.07482386315038757,
+     "priced_share": 0.10206752278756118,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "50%-100%",
+     "cells": 2087330,
+     "decision_share": 0.9052108565995546,
+     "priced_share": 0.7093644773784836,
+     "rare_pick_cells": 5
+    }
+   ],
+   "seat_name": "SB"
+  },
+  {
+   "seat": 5,
+   "train_deals": 39999936,
+   "eval_deals": 39999936,
+   "eps": 0.3,
+   "min_ess": 30,
+   "z": 2.0,
+   "seed": 11,
+   "held_out": {
+    "gain": 3.203904750007521,
+    "ci95": 0.353781209109848,
+    "label": "held-out: unbiased for the policy found, so a lower bound on the best-response gain"
+   },
+   "in_sample": {
+    "gain": 4.826485038236516,
+    "label": "in-sample: biased upward (the same deals chose and scored the policy)"
+   },
+   "rare_branch": {
+    "deal_share": 0.0,
+    "gain": 0.0,
+    "ci95": 0.0,
+    "label": "part of the held-out gain from deals where the policy took an action avg plays less than 5% of the time"
+   },
+   "coverage": {
+    "priced_decision_share": 0.35237572368176034,
+    "median_ess_by_decision": 17.990191307345253,
+    "switched_decision_share": 0.18744357477178183,
+    "decisions_per_deal": 1.0616458037667256,
+    "label": "share of the seat's naturally occurring decision probability whose information set has effective sample size >= 30"
+   },
+   "weights": {
+    "mean_weight_per_visit": 1.009945991761133,
+    "max_weight": 5.353144645690918,
+    "ess_per_visit": 0.7166302964495747
+   },
+   "levels": [
+    {
+     "height": 0,
+     "nodes": 1475,
+     "decision_share": 0.16595452334346375,
+     "priced_share": 0.013002387936811067,
+     "natural_reach": 0.6275078626528585,
+     "sampled_reach": 0.6726419012270419
+    },
+    {
+     "height": 1,
+     "nodes": 144,
+     "decision_share": 0.7937883019726,
+     "priced_share": 0.43575298827957554,
+     "natural_reach": 0.8465678582740173,
+     "sampled_reach": 0.7896390884225415
+    },
+    {
+     "height": 2,
+     "nodes": 4,
+     "decision_share": 0.0402571746839364,
+     "priced_share": 0.10736704643046587,
+     "natural_reach": 0.0427388626283637,
+     "sampled_reach": 0.039595938353501364
+    }
+   ],
+   "own_reach_buckets": [
+    {
+     "own_reach": "0%-1%",
+     "cells": 33689,
+     "decision_share": 5.378746917678991e-06,
+     "priced_share": 0.0,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "1%-10%",
+     "cells": 2195026,
+     "decision_share": 0.01252189170571123,
+     "priced_share": 0.0589729425962976,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "10%-50%",
+     "cells": 5587365,
+     "decision_share": 0.05963551830478078,
+     "priced_share": 0.010031726076453895,
+     "rare_pick_cells": 0
+    },
+    {
+     "own_reach": "50%-100%",
+     "cells": 4107950,
+     "decision_share": 0.9278372112425902,
+     "priced_share": 0.3783411782189878,
+     "rare_pick_cells": 0
+    }
+   ],
+   "seat_name": "BB"
+  }
+ ]
+}

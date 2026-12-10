@@ -2,7 +2,9 @@
 
 ## Where we stopped
 
-**Revised plan in progress (PLAN.md, "Revised plan").** Step 1 (stabilize the solver) is done on branch `build/stabilize-solver`: see `reports/stabilization.md`. Waiting for the owner before step 2 (best-response validation). The Phase 3 trainer is parked on `build/phase-3`.
+**Revised plan in progress (PLAN.md, "Revised plan").** Steps 1 and 2 are done on branch `build/stabilize-solver`: see `reports/stabilization.md` and `reports/validation.md`. **Waiting for the owner:** switch the production default to signed regrets? (Recommended: at 300M deals, the sum of held-out best-response gains is 5.6 bb/100 for signed regret, against 30.6 for the current RM+ with linear average and 12.4 for the 2.5-billion-deal production solution.) The Phase 3 trainer is parked on `build/phase-3`.
+
+New tools: `plo/validate.py` (best response per seat, held-out lower bound with 95% interval), `tools/summarize_validation.py` (report tables), `tools/hand_history.py` (plays out sample hands with any solved strategy; hands end at the flop).
 
 Read `reports/phase2.md` first (results, public-figure comparison, how far from settled).
 

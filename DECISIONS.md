@@ -131,3 +131,11 @@ See PLAN.md, "Revised plan". The trainer (Phase 3) is parked on `build/phase-3`.
 ## 2026-12-09: step 1 results (stabilization)
 
 Full write-up: `reports/stabilization.md`. In exact small-game tests (two- and three-player Kuhn, Leduc), signed regrets with the plain visit-weighted average are 2.5 to 3 times less exploitable than our regret matching+. Own-reach-weighted averaging (importance-weighted) brings nothing with RM+ and is unstable with signed regrets: we keep visit-weighted averaging. Linear averaging helps only with RM+. Lost updates: harmful only on tiny tables; none detected on the 30bb tree. Proposed default: signed regrets + plain average, held until the step 2 best-response check can confirm it on the 30bb tree.
+
+## 2026-12-09: step 2 results (best-response validation)
+
+Full write-up: `reports/validation.md`. The best response works backwards over each seat's own information sets, with importance-weighted oversampling of rare spots. It switches away from the strategy only on gains that clear two standard errors, and its primary figure is the held-out gain on fresh deals: a lower bound, with a 95% interval. It matches exact best responses and NashConv in two- and three-player Kuhn and Leduc, and it finds planted leaks, including one in a branch entered 1% of the time.
+
+On the 30bb tree, at equal budgets (300M deals, three seeds, identical validation), the sum of held-out gains over the six seats is: signed regret with plain average 5.6 bb/100; RM+ with linear average (current default) 30.6; RM+ with plain average 49.2. The production solution (RM+, plain, 2.5 billion deals) is 12.4. Coverage is weakest at the last decision in a hand and for the big blind (52% priced with signed regret). Rare branches show no hidden profit; switches there cost about 0.03 bb/100 per seat, from passing the two-standard-error bar by luck.
+
+Recommendation: signed regrets with the plain average become the default; RM+ stays as an option. **Not changed until the owner decides.**
