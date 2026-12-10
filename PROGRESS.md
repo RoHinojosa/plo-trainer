@@ -6,7 +6,7 @@
 
 Baseline v1: `data/baseline-v1` (1.80 billion deals, 3 GB plus 18 GB of checkpoints), held-out gain summed over seats 1.76 ± 0.16 bb/100 against 22.33 for the old RM+ solution `data/trial-s1` (kept as the comparison baseline). Rerun everything: `bash tools/baseline_v1.sh` (about 2.5 hours).
 
-Published (public): https://github.com/RoHinojosa/plo-trainer, all six branches. Current work is on `build/stabilize-solver`; `main` is older. Worked hand examples: `reports/hand_examples.md`.
+Published (public): https://github.com/RoHinojosa/plo-trainer, all six branches. `main` was brought up to date with `build/stabilize-solver` on 2026-12-10 at the owner's request. Worked hand examples: `reports/hand_examples.md`.
 
 Tools: `plo/validate.py` (best response per seat, held-out lower bound with 95% interval), `tools/summarize_validation.py` (report tables; `solution FILE...` for one solution), `tools/hand_history.py` (plays out sample hands with any solved strategy; hands end at the flop).
 
