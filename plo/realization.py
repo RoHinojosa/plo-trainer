@@ -17,7 +17,10 @@ from plo.hands import classes
 
 BOARDS = 400
 TOP_SHARE = 0.01
-CACHE = Path(__file__).resolve().parent.parent / "data" / "nut_tiers.npy"
+SEED = 2026
+# The file name carries the settings, so changing one makes a new file instead of reusing stale tiers.
+# Flop value v0 (Baseline v1) is 400 boards, top 1%, seed 2026 (the same tiers as the older nut_tiers.npy).
+CACHE = Path(__file__).resolve().parent.parent / "data" / f"nut_tiers-{BOARDS}boards-top{TOP_SHARE:g}-seed{SEED}.npy"
 
 
 @njit(parallel=True, cache=True)
@@ -68,7 +71,7 @@ def nut_tiers():
     """Tier 0, 1 or 2 for each of the 16,432 hand classes (int8)."""
     if CACHE.exists():
         return np.load(CACHE)
-    rng = np.random.default_rng(2026)
+    rng = np.random.default_rng(SEED)
     boards = np.array([rng.choice(52, 5, replace=False) for _ in range(BOARDS)], dtype=np.int64)
     all_hands = np.array(list(itertools.combinations(range(52), 4)), dtype=np.int64)
     reps, weights = classes()

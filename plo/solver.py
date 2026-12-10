@@ -24,7 +24,9 @@ class Solver:
         self.tally = np.zeros(1)                  # private visit counts per chunk, only with kernel.COUNT
         self.counted = np.zeros(2)                # running totals with kernel.COUNT: (shared table, private counts)
         self.regret = np.zeros((flat.n_actions, flat.n_columns), np.float32)
-        self.strat = np.zeros((flat.n_actions, flat.n_columns), np.float32)
+        # The averages grow past 10^5 per cell on long solves, where float32 drops small additions; float64
+        # costs about 1% speed (measured 2026-12-10). Regret stays float32: its updates are large.
+        self.strat = np.zeros((flat.n_actions, flat.n_columns), np.float64)
         self.strat_lin = np.zeros_like(self.strat)    # same average, later batches weighted more (batch number)
         self.linear = False                       # which average() returns: plain visit-weighted (production) or linear
         self.iterations = 0                       # deals completed (each deal walks once per player)
@@ -77,9 +79,9 @@ class Solver:
     def load(self, folder):
         folder = Path(folder)
         self.regret = np.load(folder / "regret.npy")
-        self.strat = np.load(folder / "strat.npy")
+        self.strat = np.load(folder / "strat.npy").astype(np.float64, copy=False)    # older folders: float32
         lin = folder / "strat_lin.npy"
-        self.strat_lin = np.load(lin) if lin.exists() else np.zeros_like(self.strat)
+        self.strat_lin = np.load(lin).astype(np.float64, copy=False) if lin.exists() else np.zeros_like(self.strat)
         meta = json.loads((folder / "meta.json").read_text())
         self.linear = meta["average"] == "linear" if "average" in meta else lin.exists()    # older folders: as saved then
         self.iterations, self.batches = meta["iterations"], meta["batches"]
@@ -92,6 +94,13 @@ def preflop(cfg: Config, seed=1, boards_per_deal=4) -> Solver:
     if cfg.realization is None:
         raise SystemExit(f"config.toml has no [realization.{int(cfg.stack_bb)}] table for this depth")
     flat = flatten(build(cfg), n, 16432)
+    # The flop value fades by the stack left behind (stack - money in) for the player being scored. That is
+    # only right if everyone still in at the flop has put in the same amount; unequal stacks would need
+    # the effective stack, the same for every player.
+    for t in np.flatnonzero(flat.term_kind == 2):
+        inv = flat.term_inv[t][flat.term_live[t] == 1]
+        if not np.allclose(inv, inv[0]):
+            raise SystemExit(f"flop reached with unequal amounts put in ({inv}); the flop value needs the effective stack")
     rank = np.array([(s - (n - 2)) % n for s in range(n)], np.int64)    # SB first after the flop, BTN last
     val = (boards_per_deal, float(cfg.stack_bb), float(cfg.spr_reference), rank,
            np.array([cfg.realization[0], cfg.realization[1]], np.float64), nut_tiers())

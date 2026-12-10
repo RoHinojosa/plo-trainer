@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from plo import kernel, smallgames
-from plo.bestresponse import best_response, heights
+from plo.bestresponse import RARE, best_response, heights, max_decisions
 from plo.solver import small_game
 
 GAMES = {
@@ -102,3 +102,17 @@ def test_with_too_few_samples_the_policy_does_not_lose_on_fresh_deals():
     for p in (0, 1):
         _, r = best_response(s, p, 3_000, 2_000_000, chunks=1)
         assert r["held_out"]["gain"] > -2 * r["held_out"]["ci95"]
+
+
+def test_max_decisions_is_the_longest_path():
+    assert max_decisions(smallgames.kuhn_flat(2)) == 3         # check, bet, call or fold
+
+
+def test_held_out_check_shares_random_draws_so_playing_like_the_strategy_scores_exactly_zero():
+    s = trained("leduc", 2_000)
+    flat = s.flat
+    pol = np.full((len(flat.node_nact), flat.n_columns), -1, np.int8)
+    out = np.zeros((1, 5))
+    kernel.run_eval(s.game, flat.n_players, flat.tree_arrays(), s.val, s.average(), pol, s.ctab, 0, 1, 20_000,
+                    123, RARE, max_decisions(flat), out)
+    assert (out == 0).all()

@@ -25,6 +25,9 @@ def load(path=DEFAULT_PATH, **overrides):
     with open(path, "rb") as f:
         raw = tomllib.load(f)
     g, a = raw["game"], raw["actions"]
+    for key in ("ante", "rake"):
+        if g.get(key, 0):
+            raise SystemExit(f"config.toml sets {key} = {g[key]}, but the solver does not model {key} yet; set it to 0")
     depth = str(int(overrides.get("stack_bb", g["stack_bb"])))
     table = raw["realization"].get(depth)
     values = dict(

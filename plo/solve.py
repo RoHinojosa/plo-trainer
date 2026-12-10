@@ -8,6 +8,7 @@ are kept as experimental options. Every save records the source commit, versions
 meta.json; `--keep-every` also leaves a full copy of the tables at regular deal counts in checkpoints/.
 """
 import argparse
+import hashlib
 import platform
 import subprocess
 import sys
@@ -18,7 +19,7 @@ from pathlib import Path
 import numba
 import numpy as np
 
-from plo import config, kernel, solver
+from plo import config, kernel, realization, solver
 
 
 def source():
@@ -63,6 +64,8 @@ def main():
         regret="plus" if s.opts & kernel.RM_PLUS else "signed", average="linear" if s.linear else "plain",
         deals_per_batch=args.batch, work_units_per_batch=solver.CHUNKS, boards_per_deal=int(s.val[0]),
         deal_seeds=f"batch b (from 0), work unit u: seed * 1,000,000 + b * 1,000 + u (seed {s.seed})",
+        nut_tiers=dict(boards=realization.BOARDS, top_share=realization.TOP_SHARE, seed=realization.SEED,
+                       file=realization.CACHE.name, sha256=hashlib.sha256(s.val[5].tobytes()).hexdigest()),
         versions=dict(python=platform.python_version(), numpy=np.__version__, numba=numba.__version__),
         host=platform.node())
     if (out / "meta.json").exists():

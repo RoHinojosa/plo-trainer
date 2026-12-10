@@ -384,10 +384,11 @@ def run_brq(game, n, tree, val, avg, pol, eps, ctab, trav, chunks, iters, base_s
 
 
 @njit
-def walk_follow(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, use_pol, rare, flag):
+def walk_follow(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, use_pol, rare, flag, u, depth):
     """One natural playout: the hero follows `pol` where set (if use_pol), otherwise draws from `avg`;
-    everyone else draws from `avg`. flag[0] becomes 1 if the hero took a policy action that `avg`
-    plays less than `rare` of the time at that information set."""
+    everyone else draws from `avg`. The k-th decision on the way down uses the uniform u[k], so two
+    playouts given the same u make the same draws until their paths split (common random numbers).
+    flag[0] becomes 1 if the hero took a policy action that `avg` plays less than `rare` of the time."""
     node_player, node_first, node_nact, node_use2, act_child, term_kind, term_pot, term_inv, term_live = tree
     nact = node_nact[node]
     if nact == 0:
@@ -404,21 +405,22 @@ def walk_follow(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, use_pol,
         total = 0.0
         for k in range(nact):
             total += avg[off + k, c]
-        u = np.random.random() * total
+        x = u[depth] * total
         j = 0
         acc = avg[off, c]
-        while (u >= acc or avg[off + j, c] == 0.0) and j < nact - 1:
+        while (x >= acc or avg[off + j, c] == 0.0) and j < nact - 1:
             j += 1
             acc += avg[off + j, c]
     ch = act_child[off + j]
     if ch >= 0:
-        return walk_follow(ch, trav, cls, cls2, scores, eq, tree, val, avg, pol, use_pol, rare, flag)
+        return walk_follow(ch, trav, cls, cls2, scores, eq, tree, val, avg, pol, use_pol, rare, flag, u, depth + 1)
     return terminal_value(-ch - 1, trav, cls, scores, eq, term_kind, term_pot, term_inv, term_live, val)
 
 
 @njit(parallel=True)
-def run_eval(game, n, tree, val, avg, pol, ctab, trav, chunks, iters, base_seed, rare, out):
-    """Held-out check on fresh deals: per deal d = value following pol - value playing avg (same cards).
+def run_eval(game, n, tree, val, avg, pol, ctab, trav, chunks, iters, base_seed, rare, max_depth, out):
+    """Held-out check on fresh deals: per deal d = value following pol - value playing avg (same cards and
+    the same random draws, so deals where pol plays like avg give d = 0 exactly).
     out[chunk] = (sum d, sum d^2, sum d on deals where the hero took a rare policy action,
                   number of such deals, sum of squares of d on them)."""
     K = val[0]
@@ -432,11 +434,14 @@ def run_eval(game, n, tree, val, avg, pol, ctab, trav, chunks, iters, base_seed,
         tmp = np.zeros(4, np.int64)
         eq = np.zeros(n)
         flag = np.zeros(1)
+        u = np.zeros(max_depth)
         for _ in range(iters):
             deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp)
+            for k in range(max_depth):
+                u[k] = np.random.random()
             flag[0] = 0.0
-            a = walk_follow(0, trav, cls, cls2, scores, eq, tree, val, avg, pol, True, rare, flag)
-            b = walk_follow(0, trav, cls, cls2, scores, eq, tree, val, avg, pol, False, rare, flag)
+            a = walk_follow(0, trav, cls, cls2, scores, eq, tree, val, avg, pol, True, rare, flag, u, 0)
+            b = walk_follow(0, trav, cls, cls2, scores, eq, tree, val, avg, pol, False, rare, flag, u, 0)
             d = a - b
             out[ch, 0] += d
             out[ch, 1] += d * d

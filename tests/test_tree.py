@@ -88,3 +88,24 @@ def test_7max_100bb_without_limps():
 def test_7max_four_bets():
     assert facing_threebet(100, SEVEN).actions == ["fold", "call", "raise 37.5"]
     assert facing_threebet(30, SEVEN).actions == ["fold", "call", "all-in 30"]
+
+
+def test_ante_or_rake_set_in_the_config_is_refused_until_modelled(tmp_path):
+    import pytest
+    text = config.DEFAULT_PATH.read_text()
+    for key in ("ante", "rake"):
+        bad = tmp_path / f"{key}.toml"
+        bad.write_text(text.replace(f"{key} = 0.0", f"{key} = 0.05"))
+        with pytest.raises(SystemExit, match=key):
+            config.load(bad)
+
+
+def test_everyone_still_in_at_the_flop_has_put_in_the_same_amount():
+    # The flop value's fade relies on it; solver.preflop refuses a tree where it fails.
+    import numpy as np
+    from plo.flat import flatten
+    for depth, limps in ((30, True), (100, False)):
+        flat = flatten(tree.build(config.load(stack_bb=depth, limps=limps)), 6, HANDS)
+        for t in np.flatnonzero(flat.term_kind == 2):
+            inv = flat.term_inv[t][flat.term_live[t] == 1]
+            assert np.allclose(inv, inv[0])

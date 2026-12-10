@@ -140,3 +140,16 @@ def test_a_saved_folder_keeps_its_rule_average_and_provenance(tmp_path):
     assert (t.opts, t.linear, meta["average"]) == (0, False, "plain")
     assert meta["provenance"]["source"]["commit"] == "abc"
     np.testing.assert_array_equal(t.average(), s.average())
+
+
+def test_averages_are_kept_in_float64_and_older_float32_folders_load_into_float64(tmp_path):
+    s = small_game(smallgames.kuhn_flat(), kernel.KUHN, seed=4)
+    assert s.strat.dtype == s.strat_lin.dtype == np.float64
+    s.run(10_000, chunks=1)
+    s.save(tmp_path, settings={})
+    for name in ("strat", "strat_lin"):
+        np.save(tmp_path / f"{name}.npy", getattr(s, name).astype(np.float32))
+    t = small_game(smallgames.kuhn_flat(), kernel.KUHN)
+    t.load(tmp_path)
+    assert t.strat.dtype == t.strat_lin.dtype == np.float64
+    np.testing.assert_allclose(t.average(), s.average(), atol=1e-6)

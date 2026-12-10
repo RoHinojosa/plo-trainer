@@ -56,6 +56,7 @@ def main():
     ap.add_argument("--eval", type=int, default=40_000_000, help="fresh held-out deals per seat")
     ap.add_argument("--eps", type=float, default=0.3, help="share of uniform mixed into others' actions")
     ap.add_argument("--z", type=float, default=2.0)
+    ap.add_argument("--z-rare", type=float, default=3.0, help="bar for switching to an action avg plays under 5%%")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--linear", action="store_true", help="validate the linear-weighted average")
     ap.add_argument("--seats", default="all")
@@ -72,7 +73,8 @@ def main():
         seats = [cfg.seats.index("BTN")]
     results = []
     for k in seats:
-        pol, r = best_response(s, k, args.train, args.eval, eps=args.eps, z=args.z, seed=args.seed, avg=avg)
+        pol, r = best_response(s, k, args.train, args.eval, eps=args.eps, z=args.z, z_rare=args.z_rare,
+                               seed=args.seed, avg=avg)
         r["seat_name"] = cfg.seats[k]
         if args.plant:
             path = ("fold",) * 3
