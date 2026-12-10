@@ -149,3 +149,11 @@ The owner approved the switch. `plo.solve` now defaults to signed cumulative reg
 ## 2026-12-10: published on GitHub, history rewritten
 
 The owner asked for a public GitHub copy of the whole project. Every commit carried the owner's Gmail address. At the owner's choice, the history of all branches was rewritten to GitHub's private address (`93354730+RoHinojosa@users.noreply.github.com`), and the repo now commits with that address. Every commit ID changed; no file did. Baseline v1 was built from `96c0eba`, now `a365998`, with the same file tree `8903f7bc`. The old history is in `data/history-before-email-rewrite.bundle`, with the old branch tips in `data/history-before-email-rewrite.refs` and old commit-to-tree pairs in `data/history-before-email-rewrite.trees`. Solutions and logs (`data/`, `logs/`) are not in git and were not published.
+
+## 2026-12-10: sharper check, float64 averages, guards (steps 1–3 after the external review)
+
+Full write-up: `reports/check_v2.md`, branch `build/check-v2`. The owner approved steps 1–3 only; the flop value v0.1 (steadier hand tiers) and the DCFR experiment are not approved.
+
+- **Check v2 is the validation method from now on:** fresh training deals per height of the backward pass, shared random draws between the strategy and the counter-strategy on held-out deals, and a bar of 3 standard errors (instead of 2) before switching to an action the strategy plays under 5% of the time. Baseline v1 re-checked, solution unchanged: held-out gain over six seats **1.85 ± 0.03 bb/100** (old check 1.76 ± 0.16), in-sample 1.90 (old 3.78), rare-branch part within ±0.002 per seat. Coverage unchanged.
+- **Both running averages are float64;** regret stays float32. About 1% slower. Older float32 folders load.
+- **Guards:** non-zero ante or rake is refused; a tree where players reach the flop with unequal money in is refused; the hand-tier file is `data/nut_tiers-400boards-top0.01-seed2026.npy` (same contents as before) and each solve records its checksum.

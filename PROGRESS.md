@@ -2,9 +2,11 @@
 
 ## Where we stopped
 
-**Revised plan in progress (PLAN.md, "Revised plan").** Steps 1, 2 and the Baseline v1 production run are done on branch `build/stabilize-solver`: see `reports/stabilization.md`, `reports/validation.md` and `reports/baseline_v1.md`. Signed regret with the plain average is now the default. **Waiting for the owner to review Baseline v1** before the next major phase starts. The Phase 3 trainer is parked on `build/phase-3`.
+**Revised plan in progress (PLAN.md, "Revised plan").** Steps 1, 2 and the Baseline v1 production run are done on branch `build/stabilize-solver`: see `reports/stabilization.md`, `reports/validation.md` and `reports/baseline_v1.md`. Signed regret with the plain average is now the default. The Phase 3 trainer is parked on `build/phase-3`.
 
-Baseline v1: `data/baseline-v1` (1.80 billion deals, 3 GB plus 18 GB of checkpoints), held-out gain summed over seats 1.76 ± 0.16 bb/100 against 22.33 for the old RM+ solution `data/trial-s1` (kept as the comparison baseline). Rerun everything: `bash tools/baseline_v1.sh` (about 2.5 hours).
+**After the external review: steps 1–3 done on branch `build/check-v2`** (sharper check, float64 averages, guards; `reports/check_v2.md`). **Waiting for the owner's review.** Not pushed, not merged. Step 4 (flop value v0.1 with steadier hand tiers) and step 5 (DCFR experiment) are not approved.
+
+Baseline v1: `data/baseline-v1` (1.80 billion deals, 3 GB plus 18 GB of checkpoints), held-out gain summed over seats **1.85 ± 0.03 bb/100 with the sharper check** (1.76 ± 0.16 with the original one) against 22.33 for the old RM+ solution `data/trial-s1` (kept as the comparison baseline, measured with the original check). Rerun everything: `bash tools/baseline_v1.sh` (about 2.5 hours), then `bash tools/recheck_v2.sh` (about 1.5 hours).
 
 Published (public): https://github.com/RoHinojosa/plo-trainer, all six branches. `main` was brought up to date with `build/stabilize-solver` on 2026-12-10 at the owner's request. Worked hand examples: `reports/hand_examples.md`.
 
