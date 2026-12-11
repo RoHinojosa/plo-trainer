@@ -47,8 +47,11 @@ def main():
     ap.add_argument("--out", default="reports/m1_subgame.json")
     args = ap.parse_args()
     bb, btn, _ = subgame.btn_vs_bb_ranges()
-    results = []
+    out = Path(args.out)
+    results = json.loads(out.read_text()) if out.exists() else []        # flops already done are kept, not rerun
     for name, (flop, seed) in FLOPS.items():
+        if any(r["name"] == name for r in results):
+            continue
         t0 = time.time()
         sub = subgame.make(flop, [bb, btn], 7.5, (3.5, 3.5), 30.0, size=args.hands, seed=seed)
         f = sub.tree()
@@ -99,7 +102,7 @@ def main():
                           f"{100 * exact_gain[seat]:.2f}", flush=True)
                 row["check"] = checks
         results.append(row)
-        Path(args.out).write_text(json.dumps(results, indent=1))
+        out.write_text(json.dumps(results, indent=1))
 
 
 if __name__ == "__main__":
