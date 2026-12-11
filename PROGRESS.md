@@ -4,7 +4,11 @@
 
 **Revised plan in progress (PLAN.md, "Revised plan").** Steps 1, 2 and the Baseline v1 production run are done on branch `build/stabilize-solver`: see `reports/stabilization.md`, `reports/validation.md` and `reports/baseline_v1.md`. Signed regret with the plain average is now the default. The Phase 3 trainer is parked on `build/phase-3`.
 
-**After the external review: steps 1–3 done on branch `build/check-v2`** (sharper check, float64 averages, guards; `reports/check_v2.md`). Pushed to GitHub and `main` brought up to date with it on 2026-12-11 at the owner's request. Step 4 (flop value v0.1 with steadier hand tiers) and step 5 (DCFR experiment) are not approved.
+**After the external review: steps 1–3 done on branch `build/check-v2`** (sharper check, float64 averages, guards; `reports/check_v2.md`), pushed and merged into `main` on 2026-12-11.
+
+**Step 4 done on branch `build/smooth-flop-value`: flop value v0.1 (smooth factor by nut percentile) and Baseline v2** (`reports/baseline_v2.md`). **Waiting for the owner's review.** Not pushed, not merged. Step 5 (DCFR experiment) is not approved.
+
+Baseline v2: `data/baseline-v2` (1.80 billion deals, 3 GB plus 18 GB of checkpoints), held-out gain summed over seats 1.82 ± 0.03 bb/100 with the sharper check. Rerun: `bash tools/baseline_v2.sh` (about 2 hours).
 
 Baseline v1: `data/baseline-v1` (1.80 billion deals, 3 GB plus 18 GB of checkpoints), held-out gain summed over seats **1.85 ± 0.03 bb/100 with the sharper check** (1.76 ± 0.16 with the original one) against 22.33 for the old RM+ solution `data/trial-s1` (kept as the comparison baseline, measured with the original check). Rerun everything: `bash tools/baseline_v1.sh` (about 2.5 hours), then `bash tools/recheck_v2.sh` (about 1.5 hours).
 
@@ -42,7 +46,8 @@ Trainer built on branch `build/phase-3`: `make trainer`, then open http://127.0.
 
 - **Linear averaging** (branch `build/linear-averaging`) is superseded: it helps only with RM+, and signed regret with the plain average beats both. It is kept as an option on `build/stabilize-solver`.
 - **Limps look too common** (UTG 3.5% in Baseline v1, down from 7.3% with RM+, vs under 0.5% in one public source, and still falling slowly). The rest is probably the guessed flop values, not fixable before Phase 5. Do we keep limps in the trainer's first 48 spots? My pick: yes, but flag them as "v0 estimate, least trusted".
-- **Checkpoint disk use.** Baseline v1 keeps 18 GB of checkpoints (the 1.8B copy duplicates the final solution). Disk has 1.3 TB free; nothing deleted. Remove the duplicate later? Needs the owner's OK.
+- **Checkpoint disk use.** Baseline v1 and v2 keep 18 GB of checkpoints each (each 1.8B copy duplicates its final solution). Disk has 1.3 TB free; nothing deleted. Remove the duplicates later? Needs the owner's OK.
+- **Second seed of Baseline v2** (about 1.5 hours with the check) would show how much of the v1 → v2 strategy differences is seed noise. Not started.
 - **Local model.** `qwen3:30b` thinks aloud and failed the 18-of-20 test on log summaries. Phase 3's per-hand "why" lines and the leak report need a different setup. My pick: when we reach Phase 3, try the model's thinking switch via a different Ollama call or ask to download a smaller model.
 - Merge `build/phase-2` into `main`? Delete `probes/tree_probe.py`?
 

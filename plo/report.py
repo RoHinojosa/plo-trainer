@@ -40,7 +40,8 @@ def main(folder):
     cfg = config.load()
     s = solver.preflop(cfg)
     meta = s.load(folder)
-    print(f"{folder}: {meta['iterations']:,} deals, seed {meta['seed']}, version {meta['version']} (v0 estimate)")
+    flop = meta.get("provenance", {}).get("flop_value", {}).get("version", "v0")
+    print(f"{folder}: {meta['iterations']:,} deals, seed {meta['seed']}, solver {meta['version']}, flop value {flop}")
     rfi, vs_open = tables(s, cfg.seats)
     print("\nFirst in (everyone folded to the seat): raise %, limp %")
     for seat, sh in rfi.items():
