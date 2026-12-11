@@ -19,6 +19,7 @@ import numpy as np
 
 from plo.cards import name
 from plo.config import DEFAULT_PATH
+from plo.spots import caution
 
 PAGE = Path(__file__).with_name("trainer.html")
 MIN_VISITS = 30          # fewer deals than this behind a hand and its EV is not shown
@@ -54,11 +55,21 @@ class Solution:
         self.weights = z["weights"]
         self.reps = z["reps"]
         self.spots = self.meta["spots"]
+        for sp in self.spots:                                # files exported before the flag existed
+            sp.setdefault("caution", caution(sp["group"], sp["hero"], len(self.meta["seats"])))
         self.index = {s["id"]: i for i, s in enumerate(self.spots)}
         self.freq = [z[f"freq{i}"] for i in range(len(self.spots))]
         self.ev = [z[f"ev{i}"] for i in range(len(self.spots))]
         self.n = [z[f"n{i}"] for i in range(len(self.spots))]
         self.reach = {i: z[f"reach{i}"] for i in range(len(self.spots)) if f"reach{i}" in z.files}
+
+    def note(self):
+        """Where the figures come from and what kind of figures they are (the owner's four labels)."""
+        src = self.meta.get("solution", {})
+        return (f"{src.get('name', 'Solution')}, {self.meta['solution_deals']:,} solved deals. How often the "
+                f"solution plays each action: approximated game theory. Values in bb: estimated EV; pots that "
+                f"see a flop are scored by a fixed formula (flop value {src.get('flop_value', 'v0')}), not by "
+                f"solved postflop play.")
 
     def hand_weights(self, i):
         w = self.weights * self.reach.get(i, 1.0)
@@ -82,7 +93,8 @@ class Solution:
         return dict(correct=correct, lost=lost, why=why, tag=tag, n=n,
                     actions=[dict(label=nice(l), freq=float(x), ev=float(v) if priced else None)
                              for l, x, v in zip(labels, f, q)],
-                    best=int(q.argmax()) if priced else int(f.argmax()), ev_se=self.spots[i]["ev_se"])
+                    best=int(q.argmax()) if priced else int(f.argmax()), ev_se=self.spots[i]["ev_se"],
+                    caution=self.spots[i]["caution"])
 
 
 class History:
@@ -158,7 +170,7 @@ class Trainer:
         suits = self.rng.sample(range(4), 4)                 # same hand class, shown with other suit letters
         cards = sorted((int(c) >> 2) * 4 + suits[int(c) & 3] for c in self.sol.reps[cls])[::-1]
         return dict(spot=sp["id"], title=sp["title"], history=sp["history"], pot=sp["pot"],
-                    to_call=sp["to_call"], stack=self.stack, group=sp["group"], cls=cls,
+                    to_call=sp["to_call"], stack=self.stack, group=sp["group"], cls=cls, caution=sp["caution"],
                     cards=[name(c) for c in cards],
                     choices=[dict(index=j, text=nice(l)) for j, l in enumerate(sp["actions"])])
 
@@ -175,8 +187,7 @@ class Trainer:
         return dict(totals=t, worst=[dict(r, title=self.titles.get(r["spot"], r["spot"]))
                                      for r in self.history.by_spot(self.stack)[:5]],
                     leaks=leak_lines(self.history.by_spot(self.stack, days=7), self.titles),
-                    note=f"v0 estimate: {self.sol.meta['solution_deals']:,} solved deals, "
-                         f"flop values are a guess (Phase 5 replaces them)")
+                    note=self.sol.note())
 
 
 def handler(trainer):

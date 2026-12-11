@@ -2,6 +2,7 @@
 import json
 import sqlite3
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -93,3 +94,20 @@ def test_history_totals_match_sql(tmp_path):
     assert leak_lines(rows, {"open:UTG": "UTG: test"})[0].startswith("UTG: test: 7 hands")
     deal = t.deal("open", focus=True)
     assert deal["spot"] == "open:UTG" and len(deal["cards"]) == 4 and len(deal["choices"]) == 3
+
+
+def test_big_blind_and_3bet_spots_are_flagged_least_trusted(listing):
+    _, sp = listing
+    flagged = {s.id for s in sp if s.caution}
+    assert {s.id for s in sp if s.hero == 5 or s.group == "vs_3bet"} == flagged
+    assert "open:UTG" not in flagged and "vs_open:BTN>BB" in flagged and "vs_3bet:UTG>HJ" in flagged
+
+
+def test_the_page_names_its_figures_with_the_four_labels(tmp_path):
+    t = Trainer(synthetic(tmp_path, [[0.2] * 3, [0.3] * 3, [0.5] * 3], [[0.0] * 3, [0.1] * 3, [-0.2] * 3], [500] * 3),
+                tmp_path / "h.sqlite")
+    note = t.stats()["note"]
+    assert "approximated game theory" in note and "estimated EV" in note
+    assert "GTO" not in note and "v0 estimate" not in note
+    page = (Path(__file__).resolve().parent.parent / "plo" / "trainer.html").read_text()
+    assert "statistical confidence" in page and "v0 estimate" not in page and "GTO" not in page

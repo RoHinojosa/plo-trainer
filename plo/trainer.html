@@ -14,6 +14,7 @@
   main { max-width:720px; margin:0 auto; padding:16px; }
   h1 { font-size:20px; margin:0 0 2px; }
   .note { color:var(--mute); font-size:13px; margin:0 0 14px; }
+  .caution { color:var(--bad); }
   .controls { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; margin-bottom:14px; font-size:14px; }
   select, input[type=range] { font:inherit; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
@@ -73,6 +74,7 @@ async function deal() {
   $('spot').innerHTML =
     `<div class="title">${current.title}</div>
      <div class="sub">${current.history}. Pot ${current.pot}, ${current.to_call > 0 ? current.to_call + ' to call' : 'nothing to call'}, stacks ${current.stack} bb.</div>
+     ${current.caution ? `<div class="sub caution">Least trusted spot: ${current.caution}.</div>` : ''}
      <div class="hand">${current.cards.map(c => `<div class="${suitClass(c)}">${c[0] === 'T' ? '10' : c[0]}${SYMBOL[c[1]]}</div>`).join('')}</div>
      <div class="choices">${current.choices.map(c => `<button data-i="${c.index}">${c.text} <kbd>${c.index + 1}</kbd></button>`).join('')}</div>`;
   document.querySelectorAll('.choices button').forEach(b => b.onclick = () => answer(+b.dataset.i));
@@ -93,7 +95,7 @@ async function answer(i) {
     `<p class="verdict ${v.correct ? 'good' : 'bad'}">${verdict}</p>
      <table><tr><th>Action</th><th class="n">Solution plays</th><th class="n">EV (bb)</th></tr>${rows}</table>
      <div class="sub">${v.why}</div>
-     <div class="sub">EV figures for this spot are good to about ±${v.ev_se === null ? '?' : fmt(v.ev_se)} bb. Values are a v0 estimate.</div>
+     <div class="sub">"Solution plays" is approximated game theory. EV is estimated EV, good to about ±${v.ev_se === null ? '?' : fmt(v.ev_se)} bb for this spot (statistical confidence).${v.caution ? ' Least trusted spot: ' + v.caution + '.' : ''}</div>
      <p><button id="next">Next hand <kbd>Enter</kbd></button></p>`;
   $('next').onclick = deal; $('next').focus();
   loadStats();

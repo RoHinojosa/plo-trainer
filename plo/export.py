@@ -86,11 +86,14 @@ def build(folders, out, deals_per_seat, seed=0, log=print):
                      if flat.labels[flat.node_first[open_node] + j].startswith("raise"))
             arrays[f"reach{i}"] = avg[flat.node_first[open_node] + j].astype(np.float32)
     reps, weights = classes()
+    prov = json.loads((Path(folders[0]) / "meta.json").read_text()).get("provenance", {})
     meta = dict(
         version=solver.VERSION, stack_bb=cfg.stack_bb, seats=list(cfg.seats),
+        solution=dict(name=prov.get("name") or ", ".join(folders), folders=list(folders),
+                      flop_value=prov.get("flop_value", {}).get("version", "v0")),
         solution_deals=s.iterations, deals_per_seat=deals_per_seat, built=time.strftime("%Y-%m-%d %H:%M"),
         spots=[dict(id=sp.id, group=sp.group, hero=sp.hero, title=sp.title, history=sp.history,
-                    pot=sp.pot, to_call=sp.to_call, actions=list(sp.actions), ev_se=se)
+                    pot=sp.pot, to_call=sp.to_call, actions=list(sp.actions), ev_se=se, caution=sp.caution)
                for sp, se in zip(listing, spot_se)],
         tags=[describe([int(c) for c in rep]) for rep in reps])
     Path(out).parent.mkdir(parents=True, exist_ok=True)
