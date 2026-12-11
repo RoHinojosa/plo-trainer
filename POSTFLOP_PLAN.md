@@ -1,4 +1,4 @@
-# Postflop solver for 30bb six-max PLO4: architecture proposal (draft for owner approval, 2026-12-11)
+# Postflop solver for 30bb six-max PLO4: architecture (approved by the owner 2026-12-11, with the changes marked)
 
 Goal: a 30bb six-max PLO4 solver where **every pot that sees a flop is played out with real flop, turn and river betting**, instead of being scored by a nut-frequency formula. This is PLAN.md, revised plan, step 4. No code until approved.
 
@@ -40,7 +40,7 @@ Largest single lines: SB raise / BB call, SPR 4.5, 8.2%; BTN open / BB call, SPR
 | Pot type | Flop, turn, river | Raises per street |
 |---|---|---|
 | Heads-up | check, bet ½ pot, bet pot; raise pot | at most 2 |
-| 3-way | check, bet pot; raise pot | at most 3 |
+| 3-way | check, bet pot; raise pot | at most 2 (owner, 2026-12-11; was 3) |
 | 4-way or more (0.45% of deals) | v1: checked down to showdown, flagged as least trusted; real betting in a later milestone | none |
 
 Size of one postflop tree, in actions per street (flop / turn / river); estimated with a counter sketch, confirmed exactly in M1:
@@ -65,7 +65,7 @@ Each player's information on a street is (the betting so far, which group their 
 | Street | v1 grouping | Cost |
 |---|---|---|
 | Flop | Table over the 1,755 suit-distinct flops × every hand. k-means on each hand's distribution of river strength over sampled runouts. | About 1 GB in memory; one-time build estimated at 1–2 hours (M2) |
-| Turn | Same method over the 16,432 suit-distinct turn boards | 4.4 GB file at 1 byte per entry, read from disk as needed; one-time build estimated at a few hours (M2) |
+| Turn | Same method over the 16,432 suit-distinct turn boards, **or computed during play** | Must sit fully in memory: random boards would thrash a disk-backed table (owner, 2026-12-11). 4.4 GB at B ≤ 256 (1 byte per entry); B = 1,024 needs 2 bytes, about 8.9 GB, which does not fit beside the solve. Decided in M2: B ≤ 256 in memory, or computed during play. |
 | River | Computed during play: the share of all 1,081 possible two-card holdings our hand beats on this board (exact), cut into B levels | About 10,000 five-card lookups per board, shared by all players |
 
 **Group counts:** start at B = 256 per street (M2 measures it), and aim for 1,024. Each step up is tested in M2, by how much a lossless counter-strategy wins against the grouped strategy in a small exact game.
@@ -127,7 +127,7 @@ DCFR's published advantage is for full-width CFR, where every update is exact. U
 | Preflop tables (regret float32 + plain average float64; no linear average) | 3.1 GB | 3.1 GB |
 | Postflop tables (141,097 actions × B × 12 bytes) | 1.7 GB | 6.9 GB |
 | Flop group table | 1.0 GB | 1.0 GB |
-| Turn group table (read from disk; working set) | 1–4 GB | 1–4 GB |
+| Turn group table (fully in memory, or none if computed during play) | 0–4.4 GB (B ≤ 256 per turn) | not in memory: computed during play |
 | **Solve total** | **about 7–10 GB** | **about 12–15 GB** |
 | Best-response check (adds a float64 copy of the average plus policy tables) | +5 GB | +10 GB |
 
@@ -157,7 +157,16 @@ The B = 1,024 solve and its check fit in the 20 GB free. B = 4,096 is tight duri
 - **3-way share of memory:** three-way trees dominate. If needed, deep limped 3-way pots (SPR 9.7) get a pot-only, one-raise menu.
 - **Group quality:** M2 may show 256 groups lose too much. The flop table can grow to 4,096 cheaply; the turn table is the expensive one.
 
-## Questions for the owner
+## Owner's answers (2026-12-11)
+
+1. One game, preflop and postflop together: approved.
+2. Betting menu: heads-up as proposed; 4-way and more checked down in v1; **3-way capped at 2 raises per street**.
+3. Engine: signed-regret sampling for the full game; DCFR only in the M1 exact reference solver.
+4. Start M1 and stop for review when done.
+
+Note for M2 (owner): the turn table cannot be read from disk under random boards, and B = 1,024 needs 2 bytes per entry. Plan for it fully in memory (B ≤ 256 in one byte) or computed during play.
+
+## Questions as asked
 
 1. **One game, preflop and postflop together** (recommended), not separate flop solves feeding a table?
 2. **Betting menu:** heads-up ½ pot and pot with up to 2 raises; 3-way pot only with up to 3; 4-way and more checked down in v1?

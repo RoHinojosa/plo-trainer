@@ -174,3 +174,7 @@ The owner froze `plo/realization.py` at v0.1 (Baseline v2) permanently. No more 
 Step 5 (Discounted CFR) so far, branch `build/dcfr`: `--regret dcfr` added (regrets discounted between batches, batch t of the average weighted by t^gamma). On Kuhn and Leduc under sampling it is worse than signed regret with the plain average: NashConv 0.0022 / 0.0041 / 0.0141 (DCFR 1.5 / 0 / 2) against 0.0008 / 0.0027 / 0.0108, and it gets worse with smaller batches (`reports/bench_dcfr.json`). The 30bb comparison at 300M deals (three seeds) is still running.
 
 Postflop architecture proposed in `POSTFLOP_PLAN.md`, waiting for the owner's approval: one game with preflop and postflop solved together by signed-regret sampling; per-street hand groups; 121 kept flop lines (75% of deals); milestones starting with an exact heads-up flop subgame.
+
+## 2026-12-11: postflop plan approved; M1 started
+
+The owner approved `POSTFLOP_PLAN.md`: one game with preflop and postflop solved together; heads-up menu ½ pot and pot with at most 2 raises per street; **3-way pot only with at most 2 raises per street** (changed from 3, since 3-way is most of the postflop tree); 4-way and more checked down in v1; signed-regret sampling for the full game and DCFR only in the M1 exact reference solver. For M2: the turn hand-group table must fit fully in memory (B ≤ 256 in one byte) or be computed during play; a disk-backed table would thrash under random boards, and B = 1,024 needs 2 bytes per entry.
