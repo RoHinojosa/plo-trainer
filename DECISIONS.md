@@ -166,3 +166,11 @@ The owner approved step 4 with a change: since new tiers already change the game
 - **Each solution folder keeps the factors it was solved with** (`flop_factor.npy`, version and checksum in `meta.json`); older folders load as v0. Three values per row in `config.toml` means v0, four means v0.1.
 - **Six-max PLO4 Preflop Baseline v2** (`data/baseline-v2`): 1.80 billion deals in 46 minutes, seed 1002, commit 8fb79b2. Held-out gain over six seats with the sharper check: 1.82 ± 0.03 bb/100 (Baseline v1: 1.85 ± 0.03). First-in frequencies within 0.3 points for UTG to CO; SB limps 42.4% to 38.5%; the weakest hands are played less. Coverage unchanged (BB 82%, BB last decision 3%). Part of the strategy differences may be seed noise: no second signed-regret seed has been run.
 - The 100bb-with-limps memory figure in `reports/check_v2.md` was wrong (26 GB counted regret as float64). Corrected to 21.4 GB, or 12.9 GB without the linear average, at the owner's note.
+
+## 2026-12-11: flop value frozen at v0.1; next is the postflop solver
+
+The owner froze `plo/realization.py` at v0.1 (Baseline v2) permanently. No more tuning of the flop formula, no second seed of v0.1, no more preflop-only baselines. The goal is a 30bb six-max PLO4 solver where postflop values come from solved betting. Baseline v2 stays as the comparison point.
+
+Step 5 (Discounted CFR) so far, branch `build/dcfr`: `--regret dcfr` added (regrets discounted between batches, batch t of the average weighted by t^gamma). On Kuhn and Leduc under sampling it is worse than signed regret with the plain average: NashConv 0.0022 / 0.0041 / 0.0141 (DCFR 1.5 / 0 / 2) against 0.0008 / 0.0027 / 0.0108, and it gets worse with smaller batches (`reports/bench_dcfr.json`). The 30bb comparison at 300M deals (three seeds) is still running.
+
+Postflop architecture proposed in `POSTFLOP_PLAN.md`, waiting for the owner's approval: one game with preflop and postflop solved together by signed-regret sampling; per-street hand groups; 121 kept flop lines (75% of deals); milestones starting with an exact heads-up flop subgame.

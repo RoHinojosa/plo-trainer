@@ -6,7 +6,11 @@
 
 **After the external review: steps 1–3 done on branch `build/check-v2`** (sharper check, float64 averages, guards; `reports/check_v2.md`), pushed and merged into `main` on 2026-12-11.
 
-**Step 4 done on branch `build/smooth-flop-value`: flop value v0.1 (smooth factor by nut percentile) and Baseline v2** (`reports/baseline_v2.md`). **Waiting for the owner's review.** Not pushed, not merged. Step 5 (DCFR experiment) is not approved.
+**Step 4 done on branch `build/smooth-flop-value`: flop value v0.1 (smooth factor by nut percentile) and Baseline v2** (`reports/baseline_v2.md`). Not pushed, not merged. **The flop value is frozen at v0.1** (owner, 2026-12-11): no more preflop-only work.
+
+**Step 5 (DCFR) on branch `build/dcfr`:** small-game results in; DCFR loses to signed regret under sampling. The 30bb comparison (`tools/compare_dcfr.sh`, about 2.5 hours) is still running.
+
+**Now: postflop solver design, `POSTFLOP_PLAN.md`. Waiting for the owner's approval before any code.**
 
 Baseline v2: `data/baseline-v2` (1.80 billion deals, 3 GB plus 18 GB of checkpoints), held-out gain summed over seats 1.82 ± 0.03 bb/100 with the sharper check. Rerun: `bash tools/baseline_v2.sh` (about 2 hours).
 
