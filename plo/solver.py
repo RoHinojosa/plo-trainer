@@ -35,7 +35,7 @@ class Solver:
         self.dcfr = None
         self.iterations = 0                       # deals completed (each deal walks once per player)
         self.batches = 0
-        self.ctab = class_table() if game == kernel.OMAHA else np.zeros(1, np.int16)
+        self.ctab = kernel.card_data(class_table()) if game == kernel.OMAHA else kernel.card_data()
 
     def run(self, deals, chunks=CHUNKS):
         per = max(1, deals // chunks)
@@ -128,6 +128,15 @@ def preflop(cfg: Config, seed=1, boards_per_deal=4) -> Solver:
     val = (boards_per_deal, float(cfg.stack_bb), float(cfg.spr_reference), rank,
            realization.factors(*cfg.realization))
     return Solver(flat, kernel.OMAHA, val, seed)
+
+
+def subgame(sub, seed=1, **menu) -> Solver:
+    """The sampled engine on a heads-up postflop subgame (plo/subgame.py); same tables as plo/exact.py."""
+    flat = sub.tree(**menu)
+    val = (1, 0.0, 1.0, np.zeros(2, np.int64), np.ones((2, 1)))     # one board per deal: the real one
+    s = Solver(flat, kernel.SUBGAME, val, seed)
+    s.ctab = sub.card_data()
+    return s
 
 
 def small_game(flat, game, seed=1, opts=0) -> Solver:

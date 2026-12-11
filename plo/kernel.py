@@ -6,14 +6,25 @@ action drawn from their current strategy. Regrets are updated at the traveller's
 average strategy is accumulated at everyone else's nodes. Threads share the tables without
 locks (a few lost updates do not matter at this scale).
 
-Games: 0 = four-card Omaha preflop, 1 = Kuhn, 2 = Leduc.
+Games: 0 = four-card Omaha preflop, 1 = Kuhn, 2 = Leduc, 3 = a heads-up postflop subgame (plo/subgame.py).
+A node's column (information set within the node) comes from cls on the first betting round and from
+cls2[round - 1] on later ones. `cards` holds per-game card data: see card_data.
 """
 import numpy as np
 from numba import njit, prange
 
 from plo.evaluator import omaha_score
 
-OMAHA, KUHN, LEDUC = 0, 1, 2
+OMAHA, KUHN, LEDUC, SUBGAME = 0, 1, 2, 3
+SUB_TURNS = 7          # subgame runout deck: the turn is one of 7 cards, the river one of the other 6
+
+
+def card_data(ctab=None, pair_cdf=None, score_tab=None):
+    """Card data for deal(): the Omaha class table; for a subgame, the cumulative weight of each hand pair
+    (index h0 * H + h1) and every hand's showdown score on each of the 42 boards (2, H, 42)."""
+    return (np.zeros(1, np.int16) if ctab is None else ctab,
+            np.ones(1) if pair_cdf is None else pair_cdf,
+            np.zeros((2, 1, 1), np.int64) if score_tab is None else score_tab)
 
 
 @njit(cache=True)
@@ -23,7 +34,7 @@ def _swap_draw(deck, i, m):
 
 
 @njit(cache=True)
-def deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp):
+def deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp):
     if game == OMAHA:
         for i in range(4 * n):
             _swap_draw(deck, i, 52)
@@ -37,8 +48,7 @@ def deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp):
                     tmp[b + 1] = tmp[b]
                     b -= 1
                 tmp[b + 1] = v
-            cls[p] = ctab[((tmp[0] * 52 + tmp[1]) * 52 + tmp[2]) * 52 + tmp[3]]
-            cls2[p] = cls[p]
+            cls[p] = cards[0][((tmp[0] * 52 + tmp[1]) * 52 + tmp[2]) * 52 + tmp[3]]
         for k in range(K):
             for i in range(5):
                 _swap_draw(deck, 4 * n + i, 52)
@@ -52,9 +62,8 @@ def deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp):
             _swap_draw(deck, i, n + 1)
         for p in range(n):
             cls[p] = deck[p]
-            cls2[p] = deck[p]
             scores[0, p] = deck[p]
-    else:
+    elif game == LEDUC:
         for i in range(6):
             deck[i] = i
         for i in range(3):
@@ -63,8 +72,20 @@ def deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp):
         for p in range(2):
             r = deck[p] // 2
             cls[p] = r
-            cls2[p] = r * 3 + pub
+            cls2[0, p] = r * 3 + pub
             scores[0, p] = r + (10 if r == pub else 0)
+    else:                                               # heads-up postflop subgame, plo/subgame.py
+        pair_cdf, score_tab = cards[1], cards[2]
+        H = score_tab.shape[1]
+        k = np.searchsorted(pair_cdf, np.random.random() * pair_cdf[-1], side="right")
+        t = np.random.randint(SUB_TURNS)
+        b = t * (SUB_TURNS - 1) + np.random.randint(SUB_TURNS - 1)
+        for p in range(2):
+            h = k // H if p == 0 else k % H
+            cls[p] = h
+            cls2[0, p] = h * SUB_TURNS + t
+            cls2[1, p] = h * SUB_TURNS * (SUB_TURNS - 1) + b
+            scores[0, p] = score_tab[p, h, b]
 
 
 @njit(cache=True)
@@ -137,7 +158,7 @@ def walk(node, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin,
         return 0.0
     p = node_player[node]
     off = node_first[node]
-    c = cls2[p] if node_use2[node] == 1 else cls[p]
+    c = cls[p] if node_use2[node] == 0 else cls2[node_use2[node] - 1, p]
     sig = np.empty(nact)
     _strategy(sig, regret, off, nact, c)
     if p == trav:
@@ -191,19 +212,19 @@ def discount(regret, pos, neg):
 
 
 @njit(parallel=True)
-def run(game, n, tree, val, regret, strat, strat_lin, w, opts, vis, tally, ctab, chunks, iters, base_seed):
+def run(game, n, tree, val, regret, strat, strat_lin, w, opts, vis, tally, cards, chunks, iters, base_seed):
     K = val[0]
     for ch in prange(chunks):
         np.random.seed(base_seed + ch)
         deck = np.arange(52)
         cls = np.zeros(n, np.int64)
-        cls2 = np.zeros(n, np.int64)
+        cls2 = np.zeros((2, n), np.int64)
         scores = np.zeros((K, n), np.int64)
         board = np.zeros(5, np.int64)
         tmp = np.zeros(4, np.int64)
         eq = np.zeros(n)
         for _ in range(iters):
-            deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp)
+            deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp)
             for trav in range(n):
                 walk(0, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin, w,
                      opts, 1.0, 1.0, vis, tally, ch)
@@ -220,7 +241,7 @@ def walk_q(node, trav, cls, cls2, scores, eq, tree, val, avg, qsum, qcnt):
         return 0.0
     p = node_player[node]
     off = node_first[node]
-    c = cls2[p] if node_use2[node] == 1 else cls[p]
+    c = cls[p] if node_use2[node] == 0 else cls2[node_use2[node] - 1, p]
     if p == trav:
         v = 0.0
         qcnt[node, c] += 1
@@ -255,7 +276,7 @@ def walk_pol(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, follow):
         return 0.0
     p = node_player[node]
     off = node_first[node]
-    c = cls2[p] if node_use2[node] == 1 else cls[p]
+    c = cls[p] if node_use2[node] == 0 else cls2[node_use2[node] - 1, p]
     if p == trav:
         v = 0.0
         a = pol[node, c] if follow else -1
@@ -283,7 +304,7 @@ def walk_pol(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, follow):
 
 
 @njit(parallel=True)
-def run_dev(game, n, tree, val, avg, ctab, trav, chunks, iters, base_seed, mode, qsum, qcnt, pol, out):
+def run_dev(game, n, tree, val, avg, cards, trav, chunks, iters, base_seed, mode, qsum, qcnt, pol, out):
     """mode 0: collect action values for `trav`. mode 1: per chunk, sum and sum of squares of
     (value of following pol) - (value of playing avg), into out[chunk, 0:2]."""
     K = val[0]
@@ -291,13 +312,13 @@ def run_dev(game, n, tree, val, avg, ctab, trav, chunks, iters, base_seed, mode,
         np.random.seed(base_seed + ch)
         deck = np.arange(52)
         cls = np.zeros(n, np.int64)
-        cls2 = np.zeros(n, np.int64)
+        cls2 = np.zeros((2, n), np.int64)
         scores = np.zeros((K, n), np.int64)
         board = np.zeros(5, np.int64)
         tmp = np.zeros(4, np.int64)
         eq = np.zeros(n)
         for _ in range(iters):
-            deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp)
+            deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp)
             if mode == 0:
                 walk_q(0, trav, cls, cls2, scores, eq, tree, val, avg, qsum, qcnt)
             else:
@@ -326,7 +347,7 @@ def walk_brq(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, eps, w, own
         return 0.0
     p = node_player[node]
     off = node_first[node]
-    c = cls2[p] if node_use2[node] == 1 else cls[p]
+    c = cls[p] if node_use2[node] == 0 else cls2[node_use2[node] - 1, p]
     if p == trav:
         wsum[node, c] += w
         w2sum[node, c] += w * w
@@ -371,7 +392,7 @@ def walk_brq(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, eps, w, own
 
 
 @njit(parallel=True)
-def run_brq(game, n, tree, val, avg, pol, eps, ctab, trav, chunks, iters, base_seed,
+def run_brq(game, n, tree, val, avg, pol, eps, cards, trav, chunks, iters, base_seed,
             qsum, d2sum, wsum, w2sum, msum, vcnt, wmax, out):
     """Training pass. out[chunk] gets (sum, sum of squares) of the hero's value following `pol`."""
     K = val[0]
@@ -379,13 +400,13 @@ def run_brq(game, n, tree, val, avg, pol, eps, ctab, trav, chunks, iters, base_s
         np.random.seed(base_seed + ch)
         deck = np.arange(52)
         cls = np.zeros(n, np.int64)
-        cls2 = np.zeros(n, np.int64)
+        cls2 = np.zeros((2, n), np.int64)
         scores = np.zeros((K, n), np.int64)
         board = np.zeros(5, np.int64)
         tmp = np.zeros(4, np.int64)
         eq = np.zeros(n)
         for _ in range(iters):
-            deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp)
+            deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp)
             v = walk_brq(0, trav, cls, cls2, scores, eq, tree, val, avg, pol, eps, 1.0, 1.0,
                          qsum, d2sum, wsum, w2sum, msum, vcnt, wmax)
             out[ch, 0] += v
@@ -404,7 +425,7 @@ def walk_follow(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, use_pol,
         return 0.0
     p = node_player[node]
     off = node_first[node]
-    c = cls2[p] if node_use2[node] == 1 else cls[p]
+    c = cls[p] if node_use2[node] == 0 else cls2[node_use2[node] - 1, p]
     j = -1
     if p == trav and use_pol and pol[node, c] >= 0:
         j = pol[node, c]
@@ -427,7 +448,7 @@ def walk_follow(node, trav, cls, cls2, scores, eq, tree, val, avg, pol, use_pol,
 
 
 @njit(parallel=True)
-def run_eval(game, n, tree, val, avg, pol, ctab, trav, chunks, iters, base_seed, rare, max_depth, out):
+def run_eval(game, n, tree, val, avg, pol, cards, trav, chunks, iters, base_seed, rare, max_depth, out):
     """Held-out check on fresh deals: per deal d = value following pol - value playing avg (same cards and
     the same random draws, so deals where pol plays like avg give d = 0 exactly).
     out[chunk] = (sum d, sum d^2, sum d on deals where the hero took a rare policy action,
@@ -437,7 +458,7 @@ def run_eval(game, n, tree, val, avg, pol, ctab, trav, chunks, iters, base_seed,
         np.random.seed(base_seed + ch)
         deck = np.arange(52)
         cls = np.zeros(n, np.int64)
-        cls2 = np.zeros(n, np.int64)
+        cls2 = np.zeros((2, n), np.int64)
         scores = np.zeros((K, n), np.int64)
         board = np.zeros(5, np.int64)
         tmp = np.zeros(4, np.int64)
@@ -445,7 +466,7 @@ def run_eval(game, n, tree, val, avg, pol, ctab, trav, chunks, iters, base_seed,
         flag = np.zeros(1)
         u = np.zeros(max_depth)
         for _ in range(iters):
-            deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp)
+            deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp)
             for k in range(max_depth):
                 u[k] = np.random.random()
             flag[0] = 0.0
