@@ -178,3 +178,9 @@ Postflop architecture proposed in `POSTFLOP_PLAN.md`, waiting for the owner's ap
 ## 2026-12-11: postflop plan approved; M1 started
 
 The owner approved `POSTFLOP_PLAN.md`: one game with preflop and postflop solved together; heads-up menu ½ pot and pot with at most 2 raises per street; **3-way pot only with at most 2 raises per street** (changed from 3, since 3-way is most of the postflop tree); 4-way and more checked down in v1; signed-regret sampling for the full game and DCFR only in the M1 exact reference solver. For M2: the turn hand-group table must fit fully in memory (B ≤ 256 in one byte) or be computed during play; a disk-backed table would thrash under random boards, and B = 1,024 needs 2 bytes per entry.
+
+## 2026-12-11: M1 results; memory rule for long jobs
+
+M1 (`reports/m1_subgame.md`): the exact heads-up flop subgame (BTN vs BB, SPR 3.5, three flops, about 1,950 hands per range, 42 boards) is solved to under 0.1% of the pot by full-width DCFR. The sampled engine (signed regret) approaches it: 3.6–3.9% of the pot after 300M deals; DCFR in the sampled engine is worse (7.6–8.1%). Our sampled best-response check never overstates (6 of 6 held-out figures equal the exact gain of the policy found) but finds only 9–21% of the exact best-response gain at this level of card detail. Read every earlier lower bound with that in mind.
+
+Long or memory-heavy jobs run one at a time, each in its own `systemd-run --user` unit with a memory cap. On 2026-12-11 two jobs together (about 27 GB) ran the 30 GB machine out of memory, and the out-of-memory kill stopped the Claude app with them.

@@ -29,12 +29,11 @@ class Exact:
         self.Z = float(self.w[0] @ self.V.astype(np.float64) @ self.w[1])
         # Showdown sign matrices (player 0's view: +1 win, 0 tie or impossible pair, -1 lose): per river board,
         # and averaged over the boards still to come for all-ins on the turn (per turn card) or the flop.
-        sign = np.sign(sub.scores[0][:, None, :] - sub.scores[1][None, :, :]).astype(np.float32)
-        sign *= self.V[:, :, None]
-        self.S_river = [np.ascontiguousarray(sign[:, :, b]) for b in range(sg.BOARDS)]
-        self.S_turn = [sign[:, :, t * sg.RIVERS:(t + 1) * sg.RIVERS].mean(axis=2) for t in range(sg.TURNS)]
-        self.S_flop = sign.mean(axis=2)
-        del sign
+        # One board at a time: all 42 at once in int64 took about 12 GB with 2,000 hands each.
+        self.S_river = [np.sign(sub.scores[0][:, None, b] - sub.scores[1][None, :, b]).astype(np.float32) * self.V
+                        for b in range(sg.BOARDS)]
+        self.S_turn = [sum(self.S_river[t * sg.RIVERS:(t + 1) * sg.RIVERS]) / sg.RIVERS for t in range(sg.TURNS)]
+        self.S_flop = sum(self.S_turn) / sg.TURNS
         n_nodes = len(f.node_nact)
         self.round = f.node_use2.astype(int)
         self.term_round = np.zeros(len(f.term_kind), int)

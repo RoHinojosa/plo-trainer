@@ -10,7 +10,11 @@
 
 **Step 5 (DCFR) on branch `build/dcfr`:** small-game results in; DCFR loses to signed regret under sampling. The 30bb comparison (`tools/compare_dcfr.sh`, about 2.5 hours) is still running.
 
-**Now: postflop solver design, `POSTFLOP_PLAN.md`. Waiting for the owner's approval before any code.**
+**Now: postflop solver (`POSTFLOP_PLAN.md`, approved 2026-12-11).** M1 done on `build/dcfr`: `reports/m1_subgame.md`. Exact heads-up flop subgame solved to under 0.1% of the pot on three flops; the sampled engine converges toward it (3.6–3.9% of the pot at 300M deals); our sampled best-response check is unbiased but finds only 9–21% of the exact gain. **Waiting for the owner's review before M2.**
+
+Also waiting: the 30bb DCFR comparison resumes on its own after M1 (`tools/compare_dcfr.sh`, runs as the user service `plo-dcfr-cmp`, capped at 22 GB). Trainer labels done on `build/trainer-v2` (worktree `~/IdeaProjects/worktrees/plo-trainer/trainer-v2`); its data still needs `plo.export data/baseline-v2` (about 35 minutes) once the machine is free.
+
+**Memory lesson (2026-12-11):** the machine ran out of memory with M1 and a 15.5 GB best-response check running together; the Linux out-of-memory killer took down the Claude app with them. Heavy jobs now run one at a time, each in its own memory-capped unit (`systemd-run --user -p MemoryMax=...`).
 
 Baseline v2: `data/baseline-v2` (1.80 billion deals, 3 GB plus 18 GB of checkpoints), held-out gain summed over seats 1.82 ± 0.03 bb/100 with the sharper check. Rerun: `bash tools/baseline_v2.sh` (about 2 hours).
 
