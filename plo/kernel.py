@@ -181,6 +181,15 @@ def walk(node, trav, cls, cls2, scores, eq, tree, val, regret, strat, strat_lin,
     return terminal_value(-child - 1, trav, cls, scores, eq, term_kind, term_pot, term_inv, term_live, val)
 
 
+@njit(parallel=True, cache=True)
+def discount(regret, pos, neg):
+    """Discounted CFR, between batches: scale positive cumulative regrets by `pos`, negative ones by `neg`."""
+    for a in prange(regret.shape[0]):
+        for c in range(regret.shape[1]):
+            r = regret[a, c]
+            regret[a, c] = r * (pos if r > 0.0 else neg)
+
+
 @njit(parallel=True)
 def run(game, n, tree, val, regret, strat, strat_lin, w, opts, vis, tally, ctab, chunks, iters, base_seed):
     K = val[0]

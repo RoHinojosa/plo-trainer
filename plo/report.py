@@ -22,6 +22,29 @@ def action_shares(flat, avg, weights, path):
     return share
 
 
+def first_in(s, seats, linear):
+    """First-in raise / limp % per seat and HJ's 3-bet % vs a UTG open, averaging only the nodes needed (cheap
+    enough to log during a solve). `linear`: the batch-weighted average instead of the plain one."""
+    flat, weights = s.flat, classes()[1].astype(np.float64)
+    table = s.strat_lin if linear else s.strat
+
+    def shares(path):
+        node = flat.paths[path]
+        a, n = flat.node_first[node], flat.node_nact[node]
+        block = np.zeros((a + n, flat.n_columns))
+        total = table[a:a + n].sum(axis=0)
+        block[a:a + n] = np.where(total > 0, table[a:a + n] / np.where(total > 0, total, 1.0), 1.0 / n)
+        return action_shares(flat, block, weights, path)
+
+    out = {}
+    for i, seat in enumerate(seats[:-1]):
+        sh = shares(("fold",) * i)
+        out[seat] = [round(100 * sh["raise"], 2), round(100 * sh["call"], 2)]
+    open_label = next(l for l in flat.labels[:4] if l.startswith("raise"))
+    out["HJ 3-bet vs UTG"] = round(100 * shares((open_label,))["raise"], 2)
+    return out
+
+
 def tables(s, seats):
     avg, weights = s.average(), classes()[1].astype(np.float64)
     open_label = next(l for l in s.flat.labels[:4] if l.startswith("raise"))

@@ -29,6 +29,10 @@ class Solver:
         self.strat = np.zeros((flat.n_actions, flat.n_columns), np.float64)
         self.strat_lin = np.zeros_like(self.strat)    # same average, later batches weighted more (batch number)
         self.linear = False                       # which average() returns: plain visit-weighted (production) or linear
+        # Discounted CFR (alpha, beta, gamma), or None. After batch t, positive regrets are scaled by
+        # t^alpha / (t^alpha + 1) and negative ones by t^beta / (t^beta + 1); the linear average weights
+        # batch t by t^gamma instead of t. One batch counts as one iteration.
+        self.dcfr = None
         self.iterations = 0                       # deals completed (each deal walks once per player)
         self.batches = 0
         self.ctab = class_table() if game == kernel.OMAHA else np.zeros(1, np.int16)
@@ -39,11 +43,16 @@ class Solver:
         if self.opts & kernel.COUNT:
             self.vis = np.zeros((len(self.flat.node_nact), self.flat.n_columns), np.int32)
             self.tally = np.zeros(chunks)
+        t = float(self.batches + 1)
+        w = t ** self.dcfr[2] if self.dcfr else t
         kernel.run(self.game, self.flat.n_players, self.flat.tree_arrays(), self.val,
-                   self.regret, self.strat, self.strat_lin, float(self.batches + 1), self.opts, self.vis,
+                   self.regret, self.strat, self.strat_lin, w, self.opts, self.vis,
                    self.tally, self.ctab, chunks, per, base)
         self.iterations += per * chunks
         self.batches += 1
+        if self.dcfr:
+            a, b = t ** self.dcfr[0], t ** self.dcfr[1]
+            kernel.discount(self.regret, a / (a + 1.0), b / (b + 1.0))
         if self.opts & kernel.COUNT:
             self.counted += (self.vis.sum(dtype=np.int64), self.tally.sum())
 
@@ -73,7 +82,7 @@ class Solver:
             np.save(folder / "flop_factor.npy", self.val[4])    # the realization factors this solution was solved with
         meta = dict(version=VERSION, iterations=self.iterations, batches=self.batches,
                     seed=self.seed, opts=int(self.opts), average="linear" if self.linear else "plain",
-                    settings=settings)
+                    dcfr=list(self.dcfr) if self.dcfr else None, settings=settings)
         if provenance:
             meta["provenance"] = provenance
         (folder / "meta.json").write_text(json.dumps(meta, indent=1))
@@ -88,6 +97,7 @@ class Solver:
         self.linear = meta["average"] == "linear" if "average" in meta else lin.exists()    # older folders: as saved then
         self.iterations, self.batches = meta["iterations"], meta["batches"]
         self.opts = meta.get("opts", kernel.RM_PLUS)
+        self.dcfr = tuple(meta["dcfr"]) if meta.get("dcfr") else None
         if self.game == kernel.OMAHA:
             self.val = self.val[:4] + (folder_factor(folder),)
         return meta
