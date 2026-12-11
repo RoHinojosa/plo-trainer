@@ -4,7 +4,7 @@
 
 Every seat plays the average strategy for its own hand; each action shows the hand's full mix at that
 point. The model is preflop-only: when two or more players see a flop, the hand ends there and the pot
-is shared by the v0 flop value (equity over random boards times the realization factor), exactly as the
+is shared by the flop value (equity over random boards times the realization factor), exactly as the
 solver scores it. The board printed after that is one example runout, for illustration only.
 """
 import argparse
@@ -42,8 +42,8 @@ def equities(hands, live, dead, rng):
 
 
 def flop_values(t, flat, val, eq, cls):
-    """What each live seat collects from the pot under the v0 flop value (same formula as the kernel)."""
-    _, stack, spr_ref, post_rank, rtab, tier = val
+    """What each live seat collects from the pot under the flop value (same formula as the kernel)."""
+    _, stack, spr_ref, post_rank, factor = val
     live = np.flatnonzero(flat.term_live[t])
     pot = flat.term_pot[t]
     if flat.term_kind[t] == 1:
@@ -52,7 +52,7 @@ def flop_values(t, flat, val, eq, cls):
     out = {}
     for trav in live:
         fade = min(1.0, (stack - flat.term_inv[t, trav]) / pot / spr_ref)
-        w = {p: (1.0 + (rtab[int(post_rank[p] == top), tier[cls[p]]] - 1.0) * fade) * eq[p] for p in live}
+        w = {p: (1.0 + (factor[int(post_rank[p] == top), cls[p]] - 1.0) * fade) * eq[p] for p in live}
         out[trav] = pot * w[trav] / sum(w.values())
     return out
 
@@ -89,7 +89,7 @@ def play(flat, val, strat, seats, ctab, rng):
     got = flop_values(t, flat, val, eq, cls)
     kind = "all-in, no betting left" if flat.term_kind[t] == 1 else "betting still to come"
     lines.append(f"Flop reached with {pot:g}bb in the pot ({kind}). The model stops here: no postflop play.")
-    lines.append("Pot shared by the v0 flop value:")
+    lines.append("Pot shared by the flop value:")
     for p in live:
         lines.append(f"  {seats[p]:3s} equity {100 * eq[p]:5.1f}%   collects {got[p]:5.2f}bb   net {got[p] - inv[p]:+6.2f}bb")
     rest = np.setdiff1d(np.arange(52), np.concatenate(hands))
@@ -110,6 +110,7 @@ def main():
     args = ap.parse_args()
     cfg = config.load()
     s = solver.preflop(cfg)
+    s.val = s.val[:4] + (solver.folder_factor(args.folder),)
     strat = np.load(Path(args.folder) / "strat.npy", mmap_mode="r")
     rng = np.random.default_rng(args.seed)
     ctab = class_table()

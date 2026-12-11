@@ -63,7 +63,7 @@ The two running averages (the plain average and the linear average) are now floa
 
 - **Speed:** 524k deals/s with float32, 517k with float64, about 1% slower (30bb tree, same machine).
 - **Memory:** on the 30bb tree about 2 GB more when validating (15.4 GB peak for the re-check). Folders saved with float32 averages load into float64.
-- **100bb trees:** without limps, 6,208 decision points and 13,333 actions, which is small. With limps, 30,370 decision points and 65,230 actions, about 26 GB for three float64 tables. That needs a memory plan before a 100bb solve; nothing is planned yet.
+- **100bb trees:** without limps, 6,208 decision points and 13,333 actions, which is small. With limps, 30,370 decision points and 65,230 actions: 1.07 billion cells at 20 bytes each (float32 regret plus two float64 averages), about **21.4 GB** for the solve. *Corrected 2026-12-11; this line first said 26 GB, wrongly counting regret as float64.* Not allocating the linear average when solving with the plain average would bring it to about **12.9 GB**. Validation needs more on top (a float64 copy of the average strategy is another 8.6 GB), so a 100bb check still needs a memory plan.
 
 ## Guards
 

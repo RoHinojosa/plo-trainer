@@ -69,7 +69,7 @@ def deal(game, n, K, deck, ctab, cls, cls2, scores, board, tmp):
 
 @njit(cache=True)
 def terminal_value(t, trav, cls, scores, eq, term_kind, term_pot, term_inv, term_live, val):
-    K, stack, spr_ref, post_rank, rtab, tier = val
+    K, stack, spr_ref, post_rank, factor = val
     n = term_live.shape[1]
     pot = term_pot[t]
     inv = term_inv[t, trav]
@@ -106,7 +106,7 @@ def terminal_value(t, trav, cls, scores, eq, term_kind, term_pot, term_inv, term
     for p in range(n):
         if term_live[t, p] == 1:
             ip = 1 if post_rank[p] == top else 0
-            w = (1.0 + (rtab[ip, tier[cls[p]]] - 1.0) * fade) * eq[p]
+            w = (1.0 + (factor[ip, cls[p]] - 1.0) * fade) * eq[p]
             den += w
             if p == trav:
                 num = w

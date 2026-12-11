@@ -9,7 +9,7 @@ from plo import kernel
 from plo.config import Config
 from plo.flat import Flat, flatten
 from plo.hands import class_table
-from plo.realization import nut_tiers
+from plo import realization
 from plo.tree import build
 
 VERSION = "v0"
@@ -69,6 +69,8 @@ class Solver:
         np.save(folder / "regret.npy", self.regret)
         np.save(folder / "strat.npy", self.strat)
         np.save(folder / "strat_lin.npy", self.strat_lin)
+        if self.game == kernel.OMAHA:
+            np.save(folder / "flop_factor.npy", self.val[4])    # the realization factors this solution was solved with
         meta = dict(version=VERSION, iterations=self.iterations, batches=self.batches,
                     seed=self.seed, opts=int(self.opts), average="linear" if self.linear else "plain",
                     settings=settings)
@@ -86,7 +88,18 @@ class Solver:
         self.linear = meta["average"] == "linear" if "average" in meta else lin.exists()    # older folders: as saved then
         self.iterations, self.batches = meta["iterations"], meta["batches"]
         self.opts = meta.get("opts", kernel.RM_PLUS)
+        if self.game == kernel.OMAHA:
+            self.val = self.val[:4] + (folder_factor(folder),)
         return meta
+
+
+def folder_factor(folder):
+    """The realization factors a solution folder was solved with, whatever config.toml says now."""
+    folder = Path(folder)
+    if (folder / "flop_factor.npy").exists():
+        return np.load(folder / "flop_factor.npy")
+    oop, ip = json.loads((folder / "meta.json").read_text())["settings"]["realization"]    # older folders: v0
+    return realization.factors(oop, ip)
 
 
 def preflop(cfg: Config, seed=1, boards_per_deal=4) -> Solver:
@@ -103,12 +116,12 @@ def preflop(cfg: Config, seed=1, boards_per_deal=4) -> Solver:
             raise SystemExit(f"flop reached with unequal amounts put in ({inv}); the flop value needs the effective stack")
     rank = np.array([(s - (n - 2)) % n for s in range(n)], np.int64)    # SB first after the flop, BTN last
     val = (boards_per_deal, float(cfg.stack_bb), float(cfg.spr_reference), rank,
-           np.array([cfg.realization[0], cfg.realization[1]], np.float64), nut_tiers())
+           realization.factors(*cfg.realization))
     return Solver(flat, kernel.OMAHA, val, seed)
 
 
 def small_game(flat, game, seed=1, opts=0) -> Solver:
-    val = (1, 0.0, 1.0, np.zeros(2, np.int64), np.ones((2, 3)), np.zeros(flat.n_columns, np.int8))
+    val = (1, 0.0, 1.0, np.zeros(2, np.int64), np.ones((2, flat.n_columns)))
     return Solver(flat, game, val, seed, opts)
 
 

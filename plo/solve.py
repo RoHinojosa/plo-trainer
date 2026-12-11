@@ -64,8 +64,8 @@ def main():
         regret="plus" if s.opts & kernel.RM_PLUS else "signed", average="linear" if s.linear else "plain",
         deals_per_batch=args.batch, work_units_per_batch=solver.CHUNKS, boards_per_deal=int(s.val[0]),
         deal_seeds=f"batch b (from 0), work unit u: seed * 1,000,000 + b * 1,000 + u (seed {s.seed})",
-        nut_tiers=dict(boards=realization.BOARDS, top_share=realization.TOP_SHARE, seed=realization.SEED,
-                       file=realization.CACHE.name, sha256=hashlib.sha256(s.val[5].tobytes()).hexdigest()),
+        flop_value=dict(realization.source(*cfg.realization), spr_reference=cfg.spr_reference,
+                        factor_sha256=hashlib.sha256(s.val[4].tobytes()).hexdigest()),
         versions=dict(python=platform.python_version(), numpy=np.__version__, numba=numba.__version__),
         host=platform.node())
     if (out / "meta.json").exists():
