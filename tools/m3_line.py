@@ -2,7 +2,7 @@
 every flop, 256 hand groups per street (flop and turn from the tables, river worked out during play), ranges
 frozen from Baseline v2.
 
-    .venv/bin/python tools/m3_line.py solve --deals N [--folder data/m3-btn-bb]   # resumable
+    .venv/bin/python tools/m3_line.py solve --deals N [--folder data/m3-line]   # resumable
     .venv/bin/python tools/m3_line.py check [--deals 40000000]                    # best response per seat
     .venv/bin/python tools/m3_line.py m1                                          # exact score in the M1 games
 
@@ -126,7 +126,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("step", choices=["solve", "check", "m1"])
     ap.add_argument("--deals", type=int, default=None)
-    ap.add_argument("--folder", default="data/m3-btn-bb")
+    ap.add_argument("--folder", default="data/m3-line")
     args = ap.parse_args()
     if args.step == "check" and args.deals is None:
         args.deals = 40_000_000
