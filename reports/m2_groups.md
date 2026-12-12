@@ -72,6 +72,14 @@ Ways to cut the river cost, for M3: reuse the turn's pair scores (only the 6 boa
 2. **Table builds:** flop (about 1 hour) and turn (3–4 hours, estimated), once B is fixed. Asked first.
 3. **The river measure's speed** is the main open risk for M3.
 
+## Addendum (2026-12-12): the river grouping used during play
+
+After the owner's approval, the river groups the full solve computes during play (`groups.river_play`) differ from the version measured above in two ways:
+- strength comes from the cheap measure, in 64 levels;
+- the blocker level counts each card's share of the top holdings without the small correction for top holdings made of two of the hand's own cards. It is cut at exact equal shares of all live hands, which are counted cheaply.
+
+Measured the same way (256 groups, every street grouped, 150 iterations): **3.44 / 5.16 / 5.78%** of the pot, against 3.28 / 5.33 / 5.63% for the version above. The same, within the drift between iterations. It takes about 80 µs per board.
+
 ## Tests
 
 `tests/test_groups.py` (6 tests):
