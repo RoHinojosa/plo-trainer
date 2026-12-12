@@ -9,6 +9,11 @@ street s with chance state k (flop 0; turn t; river board b = t * 6 + r) keeps h
 with K = 1, 7, 42 for flop, turn, river. Each node is processed for all its chance states at once.
 
 Values are in bb for the player, from the start of the hand: chips collected minus chips put in.
+
+With `groups` (M2), each player plays one strategy per hand group: regrets are pooled over the group's hands
+(weighted by how likely each hand is) before regret matching, and the average strategy is pooled the same way
+(`grouped`). Best responses stay per hand, so `nash_conv(grouped())` is what a lossless counter-strategy wins
+against the grouped strategy.
 """
 import numpy as np
 
@@ -18,7 +23,8 @@ K_OF = (1, sg.TURNS, sg.BOARDS)
 
 
 class Exact:
-    def __init__(self, f, sub, dcfr=(1.5, 0.0, 2.0)):
+    def __init__(self, f, sub, dcfr=(1.5, 0.0, 2.0), groups=None):
+        """`groups`: per player, per street (flop, turn, river), an int array (K, H) of group ids."""
         self.f, self.sub, self.dcfr = f, sub, dcfr
         self.H = H = sub.size
         self.regret = np.zeros((f.n_actions, f.n_columns))
@@ -42,6 +48,32 @@ class Exact:
                 ch = f.act_child[f.node_first[node] + j]
                 if ch < 0:
                     self.term_round[-ch - 1] = self.round[node]
+        self.groups = None
+        if groups is not None:
+            # per player and street: flat (k, group) index of every (k, hand) cell, and the number of such indices
+            self.groups = [[(np.arange(K_OF[r])[:, None] * (g.max() + 1) + g).ravel() for r, g in enumerate(gp)]
+                           for gp in groups]
+            self.n_groups = [[K_OF[r] * (g.max() + 1) for r, g in enumerate(gp)] for gp in groups]
+
+    def _pool(self, x, q, rnd, weight):
+        """Replace each cell of x (actions, K, H) by its group's weighted mean (weight per hand, or None for
+        the plain sum)."""
+        idx, m = self.groups[q][rnd], self.n_groups[q][rnd]
+        n, K, H = x.shape
+        w = np.broadcast_to(self.w[q] if weight else np.ones(H), (K, H)).ravel()
+        den = np.bincount(idx, weights=w, minlength=m)
+        for a in range(n):
+            num = np.bincount(idx, weights=w * x[a].ravel(), minlength=m)
+            pooled = (num / np.where(den > 0, den, 1.0) if weight else num)[idx].reshape(K, H)
+            x[a] = np.where(den[idx].reshape(K, H) > 0, pooled, x[a]) if weight else pooled
+
+    def grouped(self, table=None):
+        """Copy of `table` (default: the average) where every hand plays its group's pooled strategy."""
+        out = (self.strat if table is None else table).copy()
+        if self.groups is not None:
+            for node in range(len(self.f.node_nact)):
+                self._pool(self._view(out, node), self.f.node_player[node], self.round[node], weight=False)
+        return out
 
     def _view(self, table, node):
         """(actions, K, H) view of a node's cells."""
@@ -121,7 +153,10 @@ class Exact:
                 v = (s * acts).sum(axis=0)
                 val[node] = v
                 if mode == "cfr":
-                    self._view(self.regret, node)[...] += acts - v
+                    r = self._view(self.regret, node)
+                    r += acts - v
+                    if self.groups is not None:
+                        self._pool(r, p, self.round[node], weight=True)
                     self._view(self.strat, node)[...] += weight * reach[node][p] * s
         return val[0][0]
 
