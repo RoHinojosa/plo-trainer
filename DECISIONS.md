@@ -184,3 +184,7 @@ The owner approved `POSTFLOP_PLAN.md`: one game with preflop and postflop solved
 M1 (`reports/m1_subgame.md`): the exact heads-up flop subgame (BTN vs BB, SPR 3.5, three flops, about 1,950 hands per range, 42 boards) is solved to under 0.1% of the pot by full-width DCFR. The sampled engine (signed regret) approaches it: 3.6–3.9% of the pot after 300M deals; DCFR in the sampled engine is worse (7.6–8.1%). Our sampled best-response check never overstates (6 of 6 held-out figures equal the exact gain of the policy found) but finds only 9–21% of the exact best-response gain at this level of card detail. Read every earlier lower bound with that in mind.
 
 Long or memory-heavy jobs run one at a time, each in its own `systemd-run --user` unit with a memory cap. On 2026-12-11 two jobs together (about 27 GB) ran the 30 GB machine out of memory, and the out-of-memory kill stopped the Claude app with them.
+
+## 2026-12-11: DCFR not adopted for the sampled engine
+
+30bb preflop game, 300M deals, three seeds per rule (`reports/dcfr_30bb.md`): held-out gain summed over seats 5.80 ± 0.05 bb/100 with signed regret against 8.46 ± 0.07 with DCFR 1.5 / 0 / 2; UTG still limps 13.0% with DCFR against 11.0%. DCFR leads early and is overtaken by about 100M deals, as on Kuhn, Leduc and the M1 subgame. Signed regret with the plain average stays the production rule; DCFR stays only in the exact reference solver.
