@@ -10,9 +10,9 @@
 
 **Step 5 (DCFR) done on branch `build/dcfr`:** DCFR loses to signed regret under sampling on Kuhn, Leduc, the M1 subgame and the 30bb game (`reports/dcfr_30bb.md`: 8.46 against 5.80 bb/100 summed held-out gain, three seeds). Not adopted.
 
-**Now: postflop solver (`POSTFLOP_PLAN.md`, approved 2026-12-11).** M1 done on `build/dcfr`: `reports/m1_subgame.md`. Exact heads-up flop subgame solved to under 0.1% of the pot on three flops; the sampled engine converges toward it (3.6–3.9% of the pot at 300M deals); our sampled best-response check is unbiased but finds only 9–21% of the exact gain. **Waiting for the owner's review before M2.**
+**Now: postflop solver (`POSTFLOP_PLAN.md`, approved 2026-12-11).** M1 done on `build/dcfr`: `reports/m1_subgame.md`. Exact heads-up flop subgame solved to under 0.1% of the pot on three flops; the sampled engine converges toward it (3.6–3.9% of the pot at 300M deals); our sampled best-response check is unbiased but finds only 9–21% of the exact gain. M2 done (owner said "Start M2", 2026-12-11): `reports/m2_groups.md`. 256 groups per street cost 3.5–7.7% of the pot; river groups by strength stop at about 100 (74–104 distinct strengths per board); river as 64 strength × 4 blocker levels brings it to 3.3–5.6%. **Waiting for the owner to pick B and approve the table builds (flop about 1 hour, turn 3–4 hours) before M3.**
 
-Trainer labels done on `build/trainer-v2` (worktree `~/IdeaProjects/worktrees/plo-trainer/trainer-v2`); its data still needs `plo.export data/baseline-v2` (about 35 minutes) once the machine is free.
+Trainer labels done on `build/trainer-v2` (worktree `~/IdeaProjects/worktrees/plo-trainer/trainer-v2`). Its data from Baseline v2 is built: `data/trainer-baseline-v2.npz` (35 spots, 28 minutes; the old `data/trainer.npz` is kept). Play it from that worktree with `.venv/bin/python -m plo.trainer --data ~/IdeaProjects/root/plo-trainer/data/trainer-baseline-v2.npz`. Waiting for the owner's 100 hands.
 
 **Memory lesson (2026-12-11):** the machine ran out of memory with M1 and a 15.5 GB best-response check running together; the Linux out-of-memory killer took down the Claude app with them. Heavy jobs now run one at a time, each in its own memory-capped unit (`systemd-run --user -p MemoryMax=...`).
 

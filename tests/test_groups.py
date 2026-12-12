@@ -72,3 +72,13 @@ def test_grouped_strategies_are_shared_within_a_group_and_lose_to_a_lossless_cou
     lossless = Exact(tiny.tree(), tiny)
     lossless.run(100)
     assert x.nash_conv(avg)[0] > 3 * lossless.nash_conv()[0]
+
+
+def test_blocker_measure_counts_the_strongest_holdings_a_hand_removes():
+    board = np.array(cards.parse("9s 6s 3s Kd 2h"))
+    hands = np.array([cards.parse(x) for x in ["As Ah 7c 7d", "Qc Qd Jc Jh", "8s 7s 4c 4d"]])
+    x = np.empty(3)
+    groups._blockers(hands, board, x)
+    assert x[1] == 0.0 < x[0] < x[2]                 # the ace of spades blocks nut flushes; 8s 7s blocks more
+    levels = groups.river_blocker_levels(board, hands)
+    assert levels[1] <= levels[0] <= levels[2] == 3

@@ -211,6 +211,12 @@ def for_subgame(sub, B, seed=0, cache=None, river="exact"):
     def river_level(board, hands):
         if river == "fast":
             x = river_strength_fast(board, hands)
+        elif river == "blockers":
+            key = ("river",) + tuple(int(c) for c in board)
+            if key not in cache:
+                cache[key] = (live_hands(board), river_strength(board))
+            level = np.minimum((lookup(*cache[key], hands) * (B // 4)).astype(np.int64), B // 4 - 1)
+            return level * 4 + river_blocker_levels(board, hands)
         else:
             key = ("river",) + tuple(int(c) for c in board)
             if key not in cache:
@@ -260,3 +266,53 @@ def river_strength_fast(board, hands):
     out = np.empty(len(hands))
     _fast_strength(np.asarray(hands, np.int64), np.asarray(board, np.int64), out)
     return out
+
+
+TOP = 0.05          # the opponent's strongest holdings, for the blocker measure
+
+
+@njit(cache=True)
+def _blockers(hands, board, out):
+    """Share of the strongest TOP of the live two-card holdings that hold one of the hand's cards: how much
+    of the opponent's best hands this hand removes. Uses the same pair scores as the cheap river measure."""
+    t = _pair_table(board)
+    used = np.zeros(52, np.bool_)
+    for c in board:
+        used[c] = True
+    scores = np.empty(1081, np.int64)
+    m = 0
+    for a in range(52):
+        for b in range(a + 1, 52):
+            if not used[a] and not used[b]:
+                scores[m] = t[a, b]
+                m += 1
+    cut = np.sort(scores[:m])[int(m * (1.0 - TOP))]
+    per_card = np.zeros(52)
+    n_top = 0
+    for a in range(52):
+        for b in range(a + 1, 52):
+            if not used[a] and not used[b] and t[a, b] >= cut:
+                per_card[a] += 1
+                per_card[b] += 1
+                n_top += 1
+    for i in range(hands.shape[0]):
+        x = 0.0
+        for q in range(4):
+            x += per_card[hands[i, q]]
+        for p in range(6):                           # a top holding made of two of our cards was counted twice
+            a, b = hands[i, HAND_PAIRS[p, 0]], hands[i, HAND_PAIRS[p, 1]]
+            if t[a, b] >= cut:
+                x -= 1
+        out[i] = x / n_top
+
+
+def river_blocker_levels(board, hands, levels=4):
+    """Blocker level 0..levels-1 of each hand: equal shares of all live hands on this board, ties together."""
+    board = np.asarray(board, np.int64)
+    every = live_hands(board)
+    x = np.empty(len(every))
+    _blockers(every, board, x)
+    s = np.sort(x)
+    mine = lookup(every, x, hands)
+    mid = (np.searchsorted(s, mine, "left") + np.searchsorted(s, mine, "right")) / 2.0 / len(s)
+    return np.minimum((mid * levels).astype(np.int64), levels - 1)

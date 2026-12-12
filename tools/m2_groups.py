@@ -1,12 +1,13 @@
 """M2: what hand groups cost, measured on the M1 games.
 
     .venv/bin/python tools/m2_groups.py [--sizes 64 256 1024] [--flops "dry rainbow" ...] [--iterations 300]
-                                        [--river exact|fast]
+                                        [--river exact|fast|blockers] [--streets flop turn river]
 
 Per flop (the M1 games: same flops, seeds and ranges) and per group count B: every board's groups are built
 over all possible hands (as the full solve will), the exact solver plays one strategy per group, and the
 exact best response, which still sees every hand, scores the grouped average every 50 iterations. Flop and B
-pairs already in the output are skipped, so the script can be rerun after an interruption.
+pairs already in the output are skipped, so the script can be rerun after an interruption. `--streets` groups
+only the streets named; the others keep one strategy per hand, to show where the loss comes from.
 """
 import argparse
 import json
@@ -47,7 +48,8 @@ def main():
     ap.add_argument("--flops", nargs="+", default=list(FLOPS))
     ap.add_argument("--hands", type=int, default=2000)
     ap.add_argument("--iterations", type=int, default=300)
-    ap.add_argument("--river", choices=["exact", "fast"], default="exact")
+    ap.add_argument("--river", choices=["exact", "fast", "blockers"], default="exact")
+    ap.add_argument("--streets", nargs="+", choices=["flop", "turn", "river"], default=["flop", "turn", "river"])
     ap.add_argument("--out", default="reports/m2_groups.json")
     args = ap.parse_args()
     bb, btn, _ = subgame.btn_vs_bb_ranges()
@@ -56,6 +58,7 @@ def main():
     for name in args.flops:
         flop, seed = FLOPS[name]
         todo = [B for B in args.sizes if not any(r["name"] == name and r["B"] == B and r["river"] == args.river
+                                                       and r.get("streets", ["flop", "turn", "river"]) == args.streets
                                                        for r in results)]
         if not todo:
             continue
@@ -64,9 +67,13 @@ def main():
         for B in todo:
             t0 = time.time()
             g = groups.for_subgame(sub, B, cache=cache, river=args.river)
+            for i, street in enumerate(("flop", "turn", "river")):
+                if street not in args.streets:
+                    for p in (0, 1):
+                        g[p][i] = np.tile(np.arange(sub.size), (g[p][i].shape[0], 1))
             t_groups = time.time() - t0
             occ = occupancy(sub, g)
-            print(f"{name} {flop} B={B} river {args.river}: groups {t_groups:.0f}s; range weight sharing a group "
+            print(f"{name} {flop} B={B} river {args.river} streets {'/'.join(args.streets)}: groups {t_groups:.0f}s; range weight sharing a group "
                   f"(flop/turn/river) BB {np.round(occ[0], 2).tolist()} BTN {np.round(occ[1], 2).tolist()}", flush=True)
             x = Exact(sub.tree(), sub, groups=g)
             curve = []
@@ -79,7 +86,7 @@ def main():
                 print(f"  {x.iterations} iterations: lossless counter-strategy wins {100 * nc / sub.pot:.2f}% of pot "
                       f"(BB {100 * gains[0]:.1f}, BTN {100 * gains[1]:.1f} bb/100), BB value {curve[-1]['value0']:.4f} "
                       f"({time.time() - t0:.0f}s)", flush=True)
-            results.append(dict(name=name, flop=flop, B=B, river=args.river, hands=[int(x) for x in (sub.weights > 0).sum(1)],
+            results.append(dict(name=name, flop=flop, B=B, river=args.river, streets=args.streets, hands=[int(x) for x in (sub.weights > 0).sum(1)],
                                 group_seconds=t_groups, occupancy=occ, curve=curve))
             out.write_text(json.dumps(results, indent=1))
 
