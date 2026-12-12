@@ -196,3 +196,11 @@ Long or memory-heavy jobs run one at a time, each in its own `systemd-run --user
 ## 2026-12-12: hand groups fixed; DCFR closed
 
 The owner approved B = 256 per street, with the river as 64 strength levels × 4 blocker levels. Build the flop table first (about 1 hour), then the turn table (3–4 hours), one at a time, then move into M3. For the river's speed in M3: compute a deal's river group only when a walk actually reaches a river decision, and keep it for that deal across both players' walks, before any heavier optimization. DCFR is closed: nothing more is run on it.
+
+## 2026-12-12: M3 results; hand groups need board memory
+
+`reports/m3_line.md`. The heads-up line over every flop runs at 205,000 deals/s (estimated 15,000–40,000) in 7.3 GB. The river group is needed on almost every deal, so computing it only when needed saves nothing on this line; it is computed once per deal for both players. Group numbers now mean the same on every board (second pass over the tables, `plo.tables --shared`); before that fix a group's strategy was shared by unrelated hands on different boards.
+
+The line settles within its own grouped game (sampled check 0.20 bb/100 per seat, lower bound), but played in the M1 games the exact counter-strategy wins 45 / 52 / 63% of the pot at 300M deals, a little worse than at 20M deals. The strategy depends only on the betting and the current street's group, not on the board. On one flop, the exact solver held to the same rule already loses 14–19% of the pot, against 5–7% when each turn and river card keeps its own strategy. M2's figures (3.3–5.6%) gave every board its own strategy and so measured only part of the cost of grouping. No sign of an engine bug (group lookups agree; tables reproduce M2 per card); the engine has not yet been run inside the M1 games to rule one out completely.
+
+Proposed to the owner, not yet decided: M3b, board memory. A flop strategy per exact flop (0.2 GB on this line, with each flop's own 256 groups), turn and river per board texture class chosen by measurement in the exact harness, an engine-in-M1 check, then this line again.
