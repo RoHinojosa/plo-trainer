@@ -52,7 +52,7 @@ def solve(args):
         s.load(folder)
         print(f"resumed at {s.iterations:,} deals", flush=True)
     log = []
-    while s.iterations < args.deals:
+    while s.iterations < args.deals - solver.CHUNKS:              # batches are rounded down to whole chunks
         t0, r0, d0 = time.time(), s.rivers, s.iterations
         s.run(min(BATCH, args.deals - s.iterations))
         dt, d = time.time() - t0, s.iterations - d0
@@ -118,7 +118,8 @@ def m1(args):
                          value0=x.value(0, table)))
         print(f"{name} {flop_str}: exact best response wins {100 * nc / sub.pot:.2f}% of pot "
               f"(BB {100 * gains[0]:.1f}, BTN {100 * gains[1]:.1f} bb/100), BB value {rows[-1]['value0']:.3f}", flush=True)
-    record("m1", dict(deals=s.iterations, flops=rows))
+    data = json.loads(OUT.read_text()) if OUT.exists() else {}
+    record("m1", [r for r in data.get("m1", []) if r["deals"] != s.iterations] + [dict(deals=s.iterations, flops=rows)])
 
 
 def main():
