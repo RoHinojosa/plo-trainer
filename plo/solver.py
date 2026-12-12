@@ -34,6 +34,7 @@ class Solver:
         # batch t by t^gamma instead of t. One batch counts as one iteration.
         self.dcfr = None
         self.iterations = 0                       # deals completed (each deal walks once per player)
+        self.rivers = 0                           # deals that worked out a river group (game LINE)
         self.batches = 0
         self.ctab = kernel.card_data(class_table()) if game == kernel.OMAHA else kernel.card_data()
 
@@ -45,9 +46,9 @@ class Solver:
             self.tally = np.zeros(chunks)
         t = float(self.batches + 1)
         w = t ** self.dcfr[2] if self.dcfr else t
-        kernel.run(self.game, self.flat.n_players, self.flat.tree_arrays(), self.val,
-                   self.regret, self.strat, self.strat_lin, w, self.opts, self.vis,
-                   self.tally, self.ctab, chunks, per, base)
+        self.rivers += kernel.run(self.game, self.flat.n_players, self.flat.tree_arrays(), self.val,
+                                  self.regret, self.strat, self.strat_lin, w, self.opts, self.vis,
+                                  self.tally, self.ctab, chunks, per, base)
         self.iterations += per * chunks
         self.batches += 1
         if self.dcfr:
@@ -136,6 +137,18 @@ def subgame(sub, seed=1, **menu) -> Solver:
     val = (1, 0.0, 1.0, np.zeros(2, np.int64), np.ones((2, 1)))     # one board per deal: the real one
     s = Solver(flat, kernel.SUBGAME, val, seed)
     s.ctab = sub.card_data()
+    return s
+
+
+def line(ranges, flop, turn, seed=1, pot=7.5, invested=(3.5, 3.5), stack=30.0, **menu) -> Solver:
+    """The sampled engine on one heads-up postflop line over every flop, with hand groups (POSTFLOP_PLAN.md M3).
+    `ranges` (2, 16432): the chance each hand class is in the range of player 0 (first to act after the flop)
+    and player 1. `flop`, `turn`: (tables.Boards, group table) pairs, as tables.load gives them."""
+    from plo import postflop, tables
+    flat = postflop.flat(pot, list(invested), stack, tables.B, **(menu or postflop.HEADS_UP))
+    val = (1, 0.0, 1.0, np.zeros(2, np.int64), np.ones((2, 1)))
+    s = Solver(flat, kernel.LINE, val, seed)
+    s.ctab = kernel.card_data(class_table(), line=tables.line_data(ranges, flop, turn))
     return s
 
 

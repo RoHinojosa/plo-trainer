@@ -211,6 +211,11 @@ def for_subgame(sub, B, seed=0, cache=None, river="exact"):
     def river_level(board, hands):
         if river == "fast":
             x = river_strength_fast(board, hands)
+        elif river == "play":
+            assert B == STRENGTH_LEVELS * BLOCKER_LEVELS
+            out = np.empty(len(hands), np.int64)
+            river_play(np.asarray(board, np.int64), np.asarray(hands, np.int64), out, np.zeros((52, 52), np.int64))
+            return out
         elif river == "blockers":
             key = ("river",) + tuple(int(c) for c in board)
             if key not in cache:
@@ -316,3 +321,75 @@ def river_blocker_levels(board, hands, levels=4):
     mine = lookup(every, x, hands)
     mid = (np.searchsorted(s, mine, "left") + np.searchsorted(s, mine, "right")) / 2.0 / len(s)
     return np.minimum((mid * levels).astype(np.int64), levels - 1)
+
+
+STRENGTH_LEVELS, BLOCKER_LEVELS = 64, 4      # river groups during play: 64 x 4 = 256 (owner, 2026-12-12)
+
+
+@njit(cache=True)
+def river_play(board, hands, out, t):
+    """River groups as the full solve computes them during play, for the hands given (any number), into out.
+    Group = strength level * 4 + blocker level.
+    - Strength: the cheap measure (`_fast_strength`) in 64 equal levels.
+    - Blockers: the sum, over the hand's four cards, of how many of the strongest TOP of the live two-card
+      holdings use that card, cut into 4 equal shares of all live four-card hands on this board. The share
+      is exact: the number of four-card hands with each sum is counted by going through the live cards once.
+    `t` is a (52, 52) scratch array for the pair scores. About one pair-score table per board."""
+    used = np.zeros(52, np.bool_)
+    for c in board:
+        used[c] = True
+    pairs = np.empty(1081, np.int64)
+    m = 0
+    for a in range(52):
+        if used[a]:
+            continue
+        for b in range(a + 1, 52):
+            if used[b]:
+                continue
+            best = 0
+            for k in range(10):
+                s = score5(a, b, board[BOARD_TRIPLES[k, 0]], board[BOARD_TRIPLES[k, 1]], board[BOARD_TRIPLES[k, 2]])
+                if s > best:
+                    best = s
+            t[a, b] = best
+            t[b, a] = best
+            pairs[m] = best
+            m += 1
+    srt = np.sort(pairs[:m])
+    cut = srt[int(m * (1.0 - TOP))]
+    per_card = np.zeros(52, np.int64)
+    for a in range(52):
+        if used[a]:
+            continue
+        for b in range(a + 1, 52):
+            if not used[b] and t[a, b] >= cut:
+                per_card[a] += 1
+                per_card[b] += 1
+    top = 4 * per_card.max() + 1
+    ways = np.zeros((5, top), np.float64)          # ways[k, s]: k-card sets of live cards with blocker sum s
+    ways[0, 0] = 1.0
+    for c in range(52):
+        if used[c]:
+            continue
+        v = per_card[c]
+        for k in range(4, 0, -1):
+            for s in range(top - 1, v - 1, -1):
+                ways[k, s] += ways[k - 1, s - v]
+    below = np.zeros(top + 1)
+    for s in range(top):
+        below[s + 1] = below[s] + ways[4, s]
+    total = below[top]
+    for i in range(hands.shape[0]):
+        best = 0
+        x = 0
+        for p in range(6):
+            s = t[hands[i, HAND_PAIRS[p, 0]], hands[i, HAND_PAIRS[p, 1]]]
+            if s > best:
+                best = s
+        for q in range(4):
+            x += per_card[hands[i, q]]
+        lo = np.searchsorted(srt, best, side="left")
+        hi = np.searchsorted(srt, best, side="right")
+        level = min(int(((lo + hi) / 2.0 / m) ** 6 * STRENGTH_LEVELS), STRENGTH_LEVELS - 1)
+        share = (below[x] + ways[4, x] / 2.0) / total
+        out[i] = level * BLOCKER_LEVELS + min(int(share * BLOCKER_LEVELS), BLOCKER_LEVELS - 1)

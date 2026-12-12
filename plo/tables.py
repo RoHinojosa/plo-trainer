@@ -134,6 +134,13 @@ def load(street):
     return Boards(street), np.load(table_path)
 
 
+def line_data(ranges, flop, turn):
+    """The `line` part of kernel.card_data, from the two ranges and the flop and turn (Boards, table) pairs."""
+    combs = np.array([[comb(c, k) for k in range(5)] for c in range(53)], np.int64)
+    (fb, ft), (tb, tt) = flop, turn
+    return (np.ascontiguousarray(ranges, np.float64), fb.canon, fb.perm, ft, tb.canon, tb.perm, tt, PERMS, combs)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("street", choices=list(STREETS))

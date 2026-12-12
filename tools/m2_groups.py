@@ -1,7 +1,7 @@
 """M2: what hand groups cost, measured on the M1 games.
 
     .venv/bin/python tools/m2_groups.py [--sizes 64 256 1024] [--flops "dry rainbow" ...] [--iterations 300]
-                                        [--river exact|fast|blockers] [--streets flop turn river]
+                                        [--river exact|fast|blockers|play] [--streets flop turn river]
 
 Per flop (the M1 games: same flops, seeds and ranges) and per group count B: every board's groups are built
 over all possible hands (as the full solve will), the exact solver plays one strategy per group, and the
@@ -48,7 +48,7 @@ def main():
     ap.add_argument("--flops", nargs="+", default=list(FLOPS))
     ap.add_argument("--hands", type=int, default=2000)
     ap.add_argument("--iterations", type=int, default=300)
-    ap.add_argument("--river", choices=["exact", "fast", "blockers"], default="exact")
+    ap.add_argument("--river", choices=["exact", "fast", "blockers", "play"], default="exact")
     ap.add_argument("--streets", nargs="+", choices=["flop", "turn", "river"], default=["flop", "turn", "river"])
     ap.add_argument("--out", default="reports/m2_groups.json")
     args = ap.parse_args()
