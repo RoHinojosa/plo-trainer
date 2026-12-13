@@ -179,6 +179,8 @@ def best_response(s, seat, train_deals, eval_deals, eps=0.1, min_ess=MIN_ESS, z=
 
 def _coverage(flat, avg, pol, h, t, n, min_ess):
     """Coverage of the hero's information sets, flattened over (node, column) cells."""
+    if not flat.dense:
+        return _coverage_lean(flat, avg, pol, h, t, n, min_ess)
     nodes = np.flatnonzero(h >= 0)
     cat = lambda table: np.concatenate([t.cells(table, node) for node in nodes])    # noqa: E731
     wsum, w2sum, msum, vcnt = cat(t.wsum), cat(t.w2sum), cat(t.msum), cat(t.vcnt)
@@ -226,3 +228,58 @@ def _coverage(flat, avg, pol, h, t, n, min_ess):
         weights=dict(mean_weight_per_visit=float(wsum.sum() / max(visits, 1)),
                      max_weight=float(cat(t.wmax).max()), ess_per_visit=float(ess.sum() / max(visits, 1))),
         levels=levels, own_reach_buckets=buckets)
+
+
+ESS_BINS = np.concatenate([[0.0], np.logspace(-3, 9, 241)])
+
+
+def _coverage_lean(flat, avg, pol, h, t, n, min_ess):
+    """Same report as _coverage, node by node, for trees with street-sized nodes (M5), where full-size
+    temporaries would not fit beside the tables. The median effective sample size is read from a
+    histogram (240 log-spaced bins from 0.001 to 10^9), so it is exact only to within a bin (12%)."""
+    levels = {level: np.zeros(5) for level in range(h.max() + 1)}     # nodes, mass, priced mass, reach, sampled
+    lo_hi = list(zip(OWN_REACH_BUCKETS[:-1], OWN_REACH_BUCKETS[1:]))
+    buckets = np.zeros((len(lo_hi), 4))                               # cells, mass, priced mass, rare picks
+    hist = np.zeros(len(ESS_BINS))
+    total = priced_mass = switched_mass = wsum_all = ess_all = 0.0
+    visits, wmax = 0, 0.0
+    for node in np.flatnonzero(h >= 0):
+        ws, w2 = t.cells(t.wsum, node), t.cells(t.w2sum, node)
+        mass = t.cells(t.msum, node) / n
+        ess = ws ** 2 / np.maximum(w2, 1e-300)
+        priced = ess >= min_ess
+        own = np.where(ws > 0, t.cells(t.msum, node) / np.maximum(ws, 1e-300), 0.0)
+        p = flat.cells(pol, node)
+        chosen = flat.block(avg, node)[np.maximum(p, 0), np.arange(len(p))]
+        rare_pick = (p >= 0) & (chosen < RARE)
+        row = levels[h[node]]
+        row += (1, mass.sum(), mass[priced].sum(), ws.sum() / n, t.cells(t.vcnt, node).sum() / n)
+        for i, (a, b) in enumerate(lo_hi):
+            sel = (own >= a) & (own < b) & (ws > 0)
+            buckets[i] += (sel.sum(), mass[sel].sum(), mass[sel & priced].sum(), rare_pick[sel].sum())
+        np.add.at(hist, np.searchsorted(ESS_BINS, ess, side="right") - 1, mass)
+        total += mass.sum()
+        priced_mass += mass[priced].sum()
+        switched_mass += mass[p >= 0].sum()
+        wsum_all += ws.sum()
+        ess_all += ess.sum()
+        visits += int(t.cells(t.vcnt, node).sum())
+        wmax = max(wmax, float(t.cells(t.wmax, node).max()))
+    cum = np.cumsum(hist)
+    median_ess = float(ESS_BINS[np.searchsorted(cum, total / 2)]) if total > 0 else 0.0
+    return dict(
+        coverage=dict(priced_decision_share=float(priced_mass / total) if total else 0.0,
+                      median_ess_by_decision=median_ess,
+                      switched_decision_share=float(switched_mass / total) if total else 0.0,
+                      decisions_per_deal=float(total),
+                      label="share of the seat's naturally occurring decision probability whose information set "
+                            f"has effective sample size >= {min_ess}"),
+        weights=dict(mean_weight_per_visit=float(wsum_all / max(visits, 1)), max_weight=wmax,
+                     ess_per_visit=float(ess_all / max(visits, 1))),
+        levels=[dict(height=level, nodes=int(r[0]), decision_share=float(r[1] / total) if total else 0.0,
+                     priced_share=float(r[2] / max(r[1], 1e-300)), natural_reach=float(r[3]),
+                     sampled_reach=float(r[4])) for level, r in levels.items()],
+        own_reach_buckets=[dict(own_reach=f"{a:.0%}-{min(b, 1):.0%}", cells=int(r[0]),
+                                decision_share=float(r[1] / total) if total else 0.0,
+                                priced_share=float(r[2] / max(r[1], 1e-300)), rare_pick_cells=int(r[3]))
+                           for (a, b), r in zip(lo_hi, buckets)])

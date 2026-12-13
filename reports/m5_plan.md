@@ -8,6 +8,38 @@ Branch `build/dcfr`. Measured inputs: `tools/m5_budget.py`, raw numbers in `repo
 
 Labels as always: figures from walking Baseline v2 are **measured** (sampling error under 0.1 point). Speeds and wall-clock times are **estimates** until step B below measures them in the real game.
 
+## Update 2026-12-13: plan approved; steps A and B done
+
+The owner approved the plan as proposed, with both decisions.
+
+**Step A, build and test: done** (commit `548762d`, plus the check fix below).
+- Tables are sized by street. Each node's columns sit together, one hand's actions next to each other.
+- Today's games are unchanged: Leduc and the 30bb preflop game give identical tables before and after, on one thread.
+- The joint game with no kept lines gives the preflop game's tables, seed for seed (test).
+- Kuhn cards on a small joint game (3 seats, a short preflop tree, every flop played on the postflop trees): the three exact best responses win 0.0255, 0.0039 and 0.0007 bb in total at 0.3M, 3M and 30M deals. Chips add up exactly. Label: **solved game theory, small game**.
+- The joint deal gives every seat the same groups as the line solver's tables on the hand's own board (test, 200 deals of six hands).
+- Whole suite: 94 earlier tests pass, plus 7 new ones.
+
+**Step B, full-size short run (20M deals, `data/m5-smoke`, 6.9 GB on disk):**
+
+| | Measured |
+|---|---|
+| Tree | 7,482 / 1,910 / 7,112 / 16,314 decision nodes (preflop / flop / turn / river); 616M cells |
+| Solve memory, peak | **11.0 GB** (plan: about 10.8 plus working memory) |
+| Speed | 133,000–141,000 deals/s |
+| River group worked out | 68% of deals at first, 87–89% by 20M |
+| Check memory, largest seat (BB), peak | 11.1 GB (check tables 4.7 GB) |
+| Check time | 51–56 s per seat for 2M deals; BTN has 6 decision levels, BB 7, the others 8 |
+
+- **The speed is not yet the trial's speed.** The solve starts from untrained preflop play, which spreads hands over every line. Walks into the big lines run at 2–5% of deals here, against 9–31% under Baseline v2's play. As preflop play concentrates, more deals reach the postflop trees and the speed falls toward the plan's 35,000–50,000.
+- **At 20M deals the check prices nothing yet** (no hand of any seat is visited 30 times). That is expected so early and says nothing about the trial.
+- **One fix came out of step B.** The check's coverage summary made full-size copies of the hero's tables, and the BB check ran out of memory under the 17 GB cap (nothing else was affected). The summary now works node by node for the joint game; today's games keep the old code. Its median sample size is read from a histogram, so it is exact only to within 12%.
+
+**Step C, the trial, asked first:**
+- 300M deals, saved every 50M: between 0.6 hours (today's speed) and 2.1 hours (the plan's slowest), estimate.
+- Then the check on all six seats at the preflop check's budget (40M training and 40M held-out deals per seat): about 2 hours, estimate.
+- Compared with Baseline v2 at the same count, using its saved 302M-deal checkpoint, and with Baseline v2 at 1.8B.
+
 ## In short
 
 - **The full game is smaller than the plan assumed.**

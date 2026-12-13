@@ -269,3 +269,10 @@ The owner approved the M5 plan as proposed ("Approve as proposed"), with both de
 2. The second (batch-weighted) average is dropped from the full solve.
 
 Steps A (build and test) and B (20M-deal full-size run) go ahead. The 300M-deal trial (step C, estimated 1.7–2.4 h) is asked first.
+
+## 2026-12-13: M5 steps A and B
+
+- The joint game is built (`plo/joint.py`, street-sized tables in `plo/flat.py`, game 5 in the kernel). A seat that folded before a postflop node skips it (its result is fixed). The postflop average is therefore built from the walks of seats still in the hand: the same kind of sampled average as before, now applied to postflop nodes only. Preflop nodes are walked exactly as before.
+- 20M-deal run: 11.0 GB peak; 135,000 deals/s from a cold start (not yet representative: untrained preflop play rarely reaches the big lines).
+- The best-response check keeps only the hero's own tables. For trees with street-sized nodes its coverage summary works node by node, with a binned median sample size (within 12%). The largest seat's check peaks at 11.1 GB.
+

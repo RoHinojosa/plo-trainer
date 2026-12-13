@@ -16,8 +16,12 @@ def test_joint_game_without_kept_lines_is_the_preflop_game_seed_for_seed():
         np.testing.assert_array_equal(getattr(a.flat, name), getattr(b.flat, name))
     a.run(3_000, chunks=1)
     b.run(3_000, chunks=1)
-    for name in ("regret", "strat", "strat_lin"):
-        np.testing.assert_array_equal(getattr(a, name), getattr(b, name))
+    for name in ("regret", "strat", "strat_lin"):          # in slices: two full preflop solvers are 10 GB
+        x, y = getattr(a, name), getattr(b, name)
+        for i in range(0, len(x), 1000):
+            assert np.array_equal(x[i:i + 1000], y[i:i + 1000]), (name, i)
+        setattr(a, name, None)
+        setattr(b, name, None)
 
 
 @pytest.fixture(scope="module")
@@ -69,9 +73,9 @@ def test_street_sized_tables_tile_without_gaps(btn_bb):
     assert block.shape == (flat.node_nact[node], 512) and block[1, 7] == block[0, 7] + 1
 
 
-def kuhn_joint(cards=5):
+def kuhn_root():
     """Three seats (BTN 0, SB 1, BB 2), blinds 0.5 / 1, stacks 30. BTN folds or raises to 3.5; then SB and BB
-    fold or call. Every flop is played on the postflop trees, with Kuhn cards."""
+    fold or call."""
     def flop(inv, live):
         return Node(pot=sum(inv), live=tuple(live), kind="flop", invested=tuple(inv))
 
@@ -84,9 +88,16 @@ def kuhn_joint(cards=5):
     bb_after_sb_call = Node(player=2, actions=["fold", "call"],
                             children=[flop((3.5, 3.5, 1), (0, 1)), flop((3.5, 3.5, 3.5), (0, 1, 2))])
     sb = Node(player=1, actions=["fold", "call"], children=[bb_after_sb_fold, bb_after_sb_call])
-    root = Node(player=0, actions=["fold", "raise 3.5"], children=[limp, sb])
-    kept = {t: i for i, (t, _, _) in enumerate(joint.flop_endings(root))}
-    flat = joint.flatten(root, 3, kept, 30.0, (cards,) * 4)
+    return Node(player=0, actions=["fold", "raise 3.5"], children=[limp, sb])
+
+
+def kuhn_kept():
+    return {t: i for i, (t, _, _) in enumerate(joint.flop_endings(kuhn_root()))}
+
+
+def kuhn_joint(cards=5):
+    """kuhn_root with every flop played on the postflop trees, with Kuhn cards."""
+    flat = joint.flatten(kuhn_root(), 3, kuhn_kept(), 30.0, (cards,) * 4)
     s = solver.small_game(flat, kernel.KUHN, seed=11)
     s.ctab = kernel.card_data(np.zeros(cards, np.int16))
     return s
@@ -130,3 +141,21 @@ def test_joint_deal_gives_every_seat_its_groups_on_the_hands_own_board():
             assert scores[0, p] == omaha_score(hole[p], board)
         river = [kernel.column(3, p, cls, cls2, lazy) for p in range(n)]
         assert river == list(want)
+
+
+def test_best_response_runs_on_a_joint_game_and_reports_like_a_dense_one():
+    from plo.bestresponse import best_response
+    s = kuhn_joint()
+    s.run(1_000_000)
+    _, dense = best_response(s, 1, 200_000, 200_000, chunks=4)
+    flat = s.flat
+    ragged = joint.flatten(kuhn_root(), 3, kuhn_kept(), 30.0, (5, 5, 5, 6))   # one wider street: not dense
+    assert not ragged.dense
+    r = solver.small_game(ragged, kernel.KUHN, seed=11)
+    r.ctab = s.ctab
+    r.run(1_000_000)
+    _, lean = best_response(r, 1, 200_000, 200_000, chunks=4)
+    for rep in (dense, lean):
+        assert 0.0 <= rep["coverage"]["priced_decision_share"] <= 1.0
+        assert abs(rep["held_out"]["gain"]) < 5 * rep["held_out"]["ci95"] + 1.0
+    assert lean["coverage"]["priced_decision_share"] > 0.5 and flat.dense

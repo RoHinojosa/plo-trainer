@@ -73,7 +73,7 @@ def solve(args):
     _, kept = kept_lines()
     log = []
     next_save = s.iterations + args.every
-    while s.iterations < args.deals - solver.CHUNKS:
+    while args.deals - s.iterations >= max(solver.CHUNKS, BATCH // 100):     # skip a tiny last batch
         t0, r0, d0 = time.time(), s.rivers, s.iterations
         s.run(min(BATCH, args.deals - s.iterations))
         dt, d = time.time() - t0, s.iterations - d0
@@ -81,7 +81,7 @@ def solve(args):
         log.append(row)
         print(f"{s.iterations:,} deals: {row['deals_per_s']:,.0f} deals/s, river group on "
               f"{100 * row['river_share']:.1f}% of deals, peak memory {row['peak_gb']:.1f} GB", flush=True)
-        if s.iterations >= next_save or s.iterations >= args.deals - solver.CHUNKS:
+        if s.iterations >= next_save or args.deals - s.iterations < max(solver.CHUNKS, BATCH // 100):
             t1 = time.time()
             s.save(folder, dict(game="preflop with the 112 kept lines' postflop trees", lines=len(kept),
                                 groups=tables.B, memory="128 flop textures, 16 turn textures, river: hand's turn "

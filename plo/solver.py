@@ -31,7 +31,7 @@ class Solver:
         # costs about 1% speed (measured 2026-12-10). Regret stays float32: its updates are large.
         self.strat = np.zeros(shape, np.float64)
         # Same average, later batches weighted more (batch number). Not kept with kernel.NO_LIN (M5, owner).
-        self.strat_lin = np.zeros(1) if opts & kernel.NO_LIN else np.zeros_like(self.strat)
+        self.strat_lin = np.zeros(1) if opts & kernel.NO_LIN else np.zeros(shape, np.float64)   # untouched pages stay free
         self.n_lines = int(flat.node_line.max()) + 1
         self.line_visits = np.zeros((max(self.n_lines, 1), flat.n_players))   # walks into each kept line, per seat
         self.linear = False                       # which average() returns: plain visit-weighted (production) or linear
