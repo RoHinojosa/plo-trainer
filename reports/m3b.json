@@ -1486,5 +1486,140 @@
     "name": "monotone"
    }
   ]
+ },
+ {
+  "pct_pot": 30.858298625330008,
+  "gains": [
+   1.532093443857584,
+   0.7822789530421665
+  ],
+  "value0": -1.292782481652761,
+  "step": "yardstick",
+  "solve": "64 flop textures",
+  "folder": "data/m3b-c64-t16-hand",
+  "name": "dry rainbow",
+  "turns": 20,
+  "seconds": 37.29155397415161,
+  "peak_gb": 14.131112
+ },
+ {
+  "pct_pot": 28.565165361966482,
+  "gains": [
+   1.3535334508290715,
+   0.788853951318415
+  ],
+  "value0": -1.2896208253051693,
+  "step": "yardstick",
+  "solve": "128 flop textures",
+  "folder": "data/m3b-c128-t16-hand",
+  "name": "dry rainbow",
+  "turns": 20,
+  "seconds": 36.40976166725159,
+  "peak_gb": 14.179988
+ },
+ {
+  "pct_pot": 17.932925742854017,
+  "gains": [
+   0.8421330720366687,
+   0.5028363586773825
+  ],
+  "value0": -1.3081269018533357,
+  "step": "yardstick",
+  "solve": "dry rainbow only",
+  "folder": "data/m3b-dry-rainbow-t16-hand",
+  "name": "dry rainbow",
+  "turns": 20,
+  "seconds": 33.32012963294983,
+  "peak_gb": 14.179988
+ },
+ {
+  "pct_pot": 31.124294762533946,
+  "gains": [
+   1.3426506028474954,
+   0.9916715043425506
+  ],
+  "value0": -0.9403147468040969,
+  "step": "yardstick",
+  "solve": "64 flop textures",
+  "folder": "data/m3b-c64-t16-hand",
+  "name": "connected two-tone",
+  "turns": 20,
+  "seconds": 33.4645049571991,
+  "peak_gb": 14.179988
+ },
+ {
+  "pct_pot": 31.58732917071956,
+  "gains": [
+   1.3789278884994753,
+   0.9901217993044917
+  ],
+  "value0": -0.9676890432970174,
+  "step": "yardstick",
+  "solve": "128 flop textures",
+  "folder": "data/m3b-c128-t16-hand",
+  "name": "connected two-tone",
+  "turns": 20,
+  "seconds": 35.56387209892273,
+  "peak_gb": 14.227876
+ },
+ {
+  "pct_pot": 16.906964457021918,
+  "gains": [
+   0.7259948007727802,
+   0.5420275335038636
+  ],
+  "value0": -0.8592019627009836,
+  "step": "yardstick",
+  "solve": "connected two-tone only",
+  "folder": "data/m3b-connected-two-tone-t16-hand",
+  "name": "connected two-tone",
+  "turns": 20,
+  "seconds": 34.63156270980835,
+  "peak_gb": 14.227876
+ },
+ {
+  "pct_pot": 41.410207818204874,
+  "gains": [
+   1.771517589544017,
+   1.3342479968213485
+  ],
+  "value0": -0.16474701538843528,
+  "step": "yardstick",
+  "solve": "64 flop textures",
+  "folder": "data/m3b-c64-t16-hand",
+  "name": "monotone",
+  "turns": 20,
+  "seconds": 33.347532749176025,
+  "peak_gb": 14.227876
+ },
+ {
+  "pct_pot": 34.48757009860045,
+  "gains": [
+   1.4983516164596835,
+   1.0882161409353501
+  ],
+  "value0": -0.1991904083373062,
+  "step": "yardstick",
+  "solve": "128 flop textures",
+  "folder": "data/m3b-c128-t16-hand",
+  "name": "monotone",
+  "turns": 20,
+  "seconds": 33.526500940322876,
+  "peak_gb": 14.232212
+ },
+ {
+  "pct_pot": 19.405305286741335,
+  "gains": [
+   0.8611882765943629,
+   0.5942096199112372
+  ],
+  "value0": -0.16479128597238737,
+  "step": "yardstick",
+  "solve": "monotone only",
+  "folder": "data/m3b-monotone-t16-hand",
+  "name": "monotone",
+  "turns": 20,
+  "seconds": 31.009356260299683,
+  "peak_gb": 14.232212
  }
 ]

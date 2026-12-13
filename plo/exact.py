@@ -23,23 +23,30 @@ K_OF = (1, sg.TURNS, sg.BOARDS)
 
 
 class Exact:
-    def __init__(self, f, sub, dcfr=(1.5, 0.0, 2.0), groups=None):
-        """`groups`: per player, per street (flop, turn, river), an int array (K, H) of group ids."""
+    def __init__(self, f, sub, dcfr=(1.5, 0.0, 2.0), groups=None, solve=True):
+        """`groups`: per player, per street (flop, turn, river), an int array (K, H) of group ids. `solve`:
+        allocate the regret and average tables (not needed to score a given strategy)."""
         self.f, self.sub, self.dcfr = f, sub, dcfr
         self.H = H = sub.size
-        self.regret = np.zeros((f.n_actions, f.n_columns))
-        self.strat = np.zeros((f.n_actions, f.n_columns))
+        T = sub.turns
+        self.K_OF = (1, T, T * (T - 1))
+        self.regret = np.zeros((f.n_actions, f.n_columns)) if solve else None
+        self.strat = np.zeros((f.n_actions, f.n_columns)) if solve else None
         self.iterations = 0
         self.w = sub.weights
         self.V = sub.valid
         self.Z = float(self.w[0] @ self.V.astype(np.float64) @ self.w[1])
-        # Showdown sign matrices (player 0's view: +1 win, 0 tie or impossible pair, -1 lose): per river board,
-        # and averaged over the boards still to come for all-ins on the turn (per turn card) or the flop.
-        # One board at a time: all 42 at once in int64 took about 12 GB with 2,000 hands each.
-        self.S_river = [np.sign(sub.scores[0][:, None, b] - sub.scores[1][None, :, b]).astype(np.float32) * self.V
-                        for b in range(sg.BOARDS)]
-        self.S_turn = [sum(self.S_river[t * sg.RIVERS:(t + 1) * sg.RIVERS]) / sg.RIVERS for t in range(sg.TURNS)]
-        self.S_flop = sum(self.S_turn) / sg.TURNS
+        if sub.removal:
+            self._removal_tables()
+        else:
+            # Showdown sign matrices (player 0's view: +1 win, 0 tie or impossible pair, -1 lose): per river
+            # board, and averaged over the boards still to come for all-ins on the turn (per turn card) or the
+            # flop. One board at a time: all 42 at once in int64 took about 12 GB with 2,000 hands each.
+            R = T - 1
+            self.S_river = [np.sign(sub.scores[0][:, None, b] - sub.scores[1][None, :, b]).astype(np.float32)
+                            * self.V for b in range(sub.boards)]
+            self.S_turn = [sum(self.S_river[t * R:(t + 1) * R]) / R for t in range(T)]
+            self.S_flop = sum(self.S_turn) / T
         n_nodes = len(f.node_nact)
         self.round = f.node_use2.astype(int)
         self.term_round = np.zeros(len(f.term_kind), int)
@@ -51,9 +58,9 @@ class Exact:
         self.groups = None
         if groups is not None:
             # per player and street: flat (k, group) index of every (k, hand) cell, and the number of such indices
-            self.groups = [[(np.arange(K_OF[r])[:, None] * (g.max() + 1) + g).ravel() for r, g in enumerate(gp)]
+            self.groups = [[(np.arange(self.K_OF[r])[:, None] * (g.max() + 1) + g).ravel() for r, g in enumerate(gp)]
                            for gp in groups]
-            self.n_groups = [[K_OF[r] * (g.max() + 1) for r, g in enumerate(gp)] for gp in groups]
+            self.n_groups = [[self.K_OF[r] * (g.max() + 1) for r, g in enumerate(gp)] for gp in groups]
 
     def _pool(self, x, q, rnd, weight):
         """Replace each cell of x (actions, K, H) by its group's weighted mean (weight per hand, or None for
@@ -77,7 +84,7 @@ class Exact:
 
     def _view(self, table, node):
         """(actions, K, H) view of a node's cells."""
-        off, n, K = self.f.node_first[node], self.f.node_nact[node], K_OF[self.round[node]]
+        off, n, K = self.f.node_first[node], self.f.node_nact[node], self.K_OF[self.round[node]]
         return table[off:off + n, :self.H * K].reshape(n, self.H, K).transpose(0, 2, 1)
 
     def _sigma(self, table, node, normalize):
@@ -106,29 +113,13 @@ class Exact:
                 if ch < 0:
                     treach[-ch - 1] = r
                     continue
-                mult = K_OF[self.round[ch]] // K_OF[self.round[node]]
+                mult = self.K_OF[self.round[ch]] // self.K_OF[self.round[node]]
                 reach[ch] = np.repeat(r, mult, axis=1) / mult if mult > 1 else r
-        # terminal values for p: one product with the valid-pair matrix for everything, then showdowns by board
         terms = sorted(treach)
-        cols = np.concatenate([treach[t][o] for t in terms], axis=0).astype(np.float32)   # (sum of K, H)
-        VR = ((self.V if p == 0 else self.V.T) @ cols.T).T.astype(np.float64)
-        sgn = 1.0 if p == 0 else -1.0
-        SR = {}
-        for rnd, mats in ((2, self.S_river), (1, self.S_turn), (0, [self.S_flop])):
-            ts = [t for t in terms if f.term_kind[t] == 1 and self.term_round[t] == rnd]
-            if not ts:
-                continue
-            for k, S in enumerate(mats):
-                R = np.stack([treach[t][o][k] for t in ts], axis=1).astype(np.float32)   # (H, T)
-                out = (S @ R) if p == 0 else (S.T @ R)
-                for i, t in enumerate(ts):
-                    SR.setdefault(t, np.zeros((len(mats), H)))[k] = sgn * out[:, i]
+        VRd, SR = self._terminals_removal(p, treach, terms) if self.sub.removal else self._terminals(p, treach, terms)
         val = {}
-        start = 0
         for t in terms:
-            K = treach[t].shape[1]
-            vr = VR[start:start + K]
-            start += K
+            vr = VRd[t]
             pot, inv = f.term_pot[t], f.term_inv[t, p]
             if f.term_kind[t] == 0:
                 val[-t - 1] = ((pot if f.term_live[t, p] else 0.0) - inv) * vr
@@ -136,7 +127,7 @@ class Exact:
                 val[-t - 1] = (pot / 2 - inv) * vr + (pot / 2) * SR[t]
         for node in range(n_nodes - 1, -1, -1):                       # children come after parents
             off, n, q = f.node_first[node], f.node_nact[node], f.node_player[node]
-            K = K_OF[self.round[node]]
+            K = self.K_OF[self.round[node]]
             acts = np.empty((n, K, H))
             for j in range(n):
                 ch = f.act_child[off + j]
@@ -159,6 +150,97 @@ class Exact:
                         self._pool(r, p, self.round[node], weight=True)
                     self._view(self.strat, node)[...] += weight * reach[node][p] * s
         return val[0][0]
+
+    def _terminals(self, p, treach, terms):
+        """Terminal values for p, every board equally likely: one product with the valid-pair matrix for
+        everything, then showdowns by board. Returns per terminal (valid-pair sums, showdown sums), (K, H) each."""
+        f, H, o = self.f, self.H, 1 - p
+        cols = np.concatenate([treach[t][o] for t in terms], axis=0).astype(np.float32)   # (sum of K, H)
+        VR = ((self.V if p == 0 else self.V.T) @ cols.T).T.astype(np.float64)
+        VRd, start = {}, 0
+        for t in terms:
+            K = treach[t].shape[1]
+            VRd[t] = VR[start:start + K]
+            start += K
+        sgn = 1.0 if p == 0 else -1.0
+        SR = {}
+        for rnd, mats in ((2, self.S_river), (1, self.S_turn), (0, [self.S_flop])):
+            ts = [t for t in terms if f.term_kind[t] == 1 and self.term_round[t] == rnd]
+            if not ts:
+                continue
+            for k, S in enumerate(mats):
+                R = np.stack([treach[t][o][k] for t in ts], axis=1).astype(np.float32)   # (H, T)
+                out = (S @ R) if p == 0 else (S.T @ R)
+                for i, t in enumerate(ts):
+                    SR.setdefault(t, np.zeros((len(mats), H)))[k] = sgn * out[:, i]
+        return VRd, SR
+
+    def _removal_tables(self):
+        """Card removal (sub.removal): hands may hold runout cards, so a board's chance depends on both hands.
+        Reach carries the plain 1/K chance of each turn or board; each terminal matrix carries the correction
+        K * P(state | both hands), which is 0 when either hand holds a card of that state. With a runout of T
+        cards and a, b of them in the two hands: P(turn t) = 1 / (T - a - b), P(board) = that times
+        1 / (T - 1 - a - b)."""
+        sub, V = self.sub, self.V
+        T = sub.turns
+        inr = [np.isin(sub.hands[p], sub.runout) for p in (0, 1)]                 # (H, 4) runout cards held
+        A = inr[0].sum(1)[:, None] + inr[1].sum(1)[None, :]
+        self.G1 = (V * T / (T - A)).astype(np.float32)                             # turn: K * P / [t free]
+        self.G2 = (V * T * (T - 1) / ((T - A) * (T - 1 - A))).astype(np.float32)   # board
+        self.free = [np.stack([~(sub.hands[p] == c).any(1) for c in sub.runout]).astype(np.float32)
+                     for p in (0, 1)]                                              # (T, H): hand holds no card c
+        self.S8 = [np.sign(sub.scores[0][:, None, b] - sub.scores[1][None, :, b]).astype(np.int8)
+                   for b in range(sub.boards)]
+        R = T - 1
+        self.S_turn = []
+        for t in range(T):
+            acc = np.zeros(V.shape, np.float32)
+            for b in range(t * R, (t + 1) * R):
+                acc += self.S8[b] * self._board_free(b)
+            self.S_turn.append(acc * (self.G2 / R))         # K_turn * P(t) * E[showdown over free rivers]
+        self.S_flop = np.zeros(V.shape, np.float32)          # flop all-in: every board with its own chance
+        for b in range(sub.boards):
+            self.S_flop += self.S8[b] * self._board_free(b) * (self.G2 / sub.boards)
+
+    def _board_free(self, b):
+        """(H, H) 1 where neither hand holds the board's turn or river card."""
+        T = self.sub.turns
+        t, r = divmod(b, T - 1)
+        r = r if r < t else r + 1                           # index of the river card in the runout
+        u0 = self.free[0][t] * self.free[0][r]
+        u1 = self.free[1][t] * self.free[1][r]
+        return u0[:, None] * u1[None, :]
+
+    def _terminals_removal(self, p, treach, terms):
+        """As _terminals, with each state's terminal matrices weighted by its chance given both hands."""
+        f, H, o = self.f, self.H, 1 - p
+        sgn = 1.0 if p == 0 else -1.0
+        VRd = {t: np.zeros((treach[t].shape[1], H)) for t in terms}
+        SR = {t: np.zeros((treach[t].shape[1], H)) for t in terms if f.term_kind[t] == 1}
+        for rnd in (0, 1, 2):
+            ts = [t for t in terms if self.term_round[t] == rnd]
+            if not ts:
+                continue
+            show = [i for i, t in enumerate(ts) if f.term_kind[t] == 1]
+            for k in range(self.K_OF[rnd]):
+                if rnd == 0:
+                    C, S = self.V, self.S_flop
+                elif rnd == 1:
+                    u = self.free[0][k][:, None] * self.free[1][k][None, :]
+                    C, S = self.G1 * u, self.S_turn[k]
+                else:
+                    C = self.G2 * self._board_free(k)
+                    S = self.S8[k] * C if show else None
+                Rk = np.stack([treach[t][o][k] for t in ts], axis=1).astype(np.float32)    # (H, T)
+                out = (C @ Rk) if p == 0 else (C.T @ Rk)
+                for i, t in enumerate(ts):
+                    VRd[t][k] = out[:, i]
+                if show:
+                    Rs = Rk[:, show]
+                    so = (S @ Rs) if p == 0 else (S.T @ Rs)
+                    for j, i in enumerate(show):
+                        SR[ts[i]][k] = sgn * so[:, j]
+        return VRd, SR
 
     def run(self, iterations):
         a, b, g = self.dcfr

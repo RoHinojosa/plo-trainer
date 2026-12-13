@@ -220,3 +220,19 @@ Results (`reports/m3b.md`):
 - **Yardstick.** These line scores include about 14–18 points from scoring a full-deck strategy in a game with 7 turn cards.
 
 Proposed to the owner, not yet decided: 64 (or 128) flop textures, 16 turn textures and the hand-strength river for M5, at 7.8 (9.0) GB; and a larger yardstick (20-card runout deck) before further tuning.
+
+## 2026-12-12: 20-card yardstick; 128 flop textures
+
+The owner approved the 20-card yardstick with a tight scope: score only the saved 64-texture, 128-texture and single-flop lines (no new solves, no exact solve on the larger game unless very fast), delete the saved `data/m3b-*` solves afterwards, then stop for review before M4 (3-way).
+
+The yardstick: the M1 flops with a 20-card runout deck (380 boards). Hands may hold runout cards, and the exact scorer weights each board by its chance given both hands. It was checked against a brute-force walk and against the 7-card scorer.
+
+Results, exact best response, share of the pot (K♠7♦2♣ / J♥T♥8♣ / 9♠6♠3♠):
+
+| Line | Loss |
+|---|---|
+| 64 textures | 30.9 / 31.1 / 41.4 |
+| 128 textures | 28.6 / 31.6 / 34.5 |
+| That flop only | 17.9 / 16.9 / 19.4 |
+
+The 7-card games had overstated the loss by 5–11 points. **M5 uses 128 flop textures, 16 turn textures, and on the river the hand's own turn strength in 16 levels: 9.0 GB of strategy in the full game.** The exact solve on the 20-card game was skipped (about an hour per flop). The nine saved line solves (4.2 GB) were deleted.

@@ -4,6 +4,7 @@
     .venv/bin/python tools/m3b.py classes                               # flop and turn texture classes, flop subsets
     .venv/bin/python tools/m3b.py exact --turn T --river R              # exact harness, one memory setting
     .venv/bin/python tools/m3b.py line --flop F --turn T --river R --deals N   # the M3 line with board memory
+    .venv/bin/python tools/m3b.py yardstick                             # saved lines on the 20-card games
 
 Memory settings. Turn: card (every turn card its own strategy; exact harness only), none, t16, t64 (texture
 classes). River: card (exact harness only), none, turn, coarse (12), texture (48), both (turn class × 48), hand (the
@@ -53,7 +54,8 @@ def games():
 
 
 def hand_groups(sub, flop, turn):
-    """Per player: (flop group (H,), turn group (7, H), river group (42, H), stored flop, stored turn boards (7,))."""
+    """Per player: (flop group (H,), turn group (T, H), river group (boards, H), stored flop, stored turn
+    boards (T,)), T the runout deck's size."""
     (fb, ft), (tb, tt) = flop, turn
     out = []
     for p in (0, 1):
@@ -61,14 +63,21 @@ def hand_groups(sub, flop, turn):
         cid, idx = fb.place(sub.flop, hands)
         fg = ft[cid, idx].astype(np.int64)
         tg, tids = [], []
-        for t in range(subgame.TURNS):
-            tid, idx = tb.place(np.append(sub.flop, sub.runout[t]), hands)
-            tg.append(tt[tid, idx].astype(np.int64))
+        for t in range(sub.turns):                      # hands holding the turn card (card removal) never
+            free = ~(hands == sub.runout[t]).any(1)     # see this turn: group 0, chance 0
+            g = np.zeros(sub.size, np.int64)
+            tid, idx = tb.place(np.append(sub.flop, sub.runout[t]), hands[free])
+            g[free] = tt[tid, idx]
+            tg.append(g)
             tids.append(tid)
         rg = []
-        for b in range(subgame.BOARDS):
-            r = np.empty(sub.size, np.int64)
-            groups.river_play(sub.board(b), hands, r, np.zeros((52, 52), np.int64))
+        for b in range(sub.boards):
+            board = sub.board(b)
+            free = ~np.isin(hands, board[3:]).any(1)
+            r = np.zeros(sub.size, np.int64)
+            out_ = np.empty(int(free.sum()), np.int64)
+            groups.river_play(board, np.ascontiguousarray(hands[free]), out_, np.zeros((52, 52), np.int64))
+            r[free] = out_
             rg.append(r)
         out.append((fg, np.stack(tg), np.stack(rg), cid, np.array(tids)))
     return out
@@ -81,21 +90,21 @@ def columns(sub, hg, fclass, turn, river, tclass):
     for fg, tg, rg, cid, tids in hg:
         f = (fclass * G + fg)[None]
         if turn == "card":
-            tc = np.arange(subgame.TURNS)
+            tc = np.arange(sub.turns)
         else:
-            tc = np.zeros(subgame.TURNS, np.int64) if tclass is None else tclass[tids].astype(np.int64)
+            tc = np.zeros(sub.turns, np.int64) if tclass is None else tclass[tids].astype(np.int64)
         t = tc[:, None] * G + tg
         if river == "card":
-            rc = np.arange(subgame.BOARDS)
+            rc = np.arange(sub.boards)
         elif river == "hand":
             levels = load_classes()["turn_hand16"]
-            r = levels[tg[np.arange(subgame.BOARDS) // (subgame.TURNS - 1)]] * G + rg
+            r = levels[tg[np.arange(sub.boards) // (sub.turns - 1)]] * G + rg
             out.append([f, t, r])
             continue
         else:
             mode = texture.RIVER_MODES[river]
-            rc = np.array([texture.river_class(mode, sub.board(b), tc[b // (subgame.TURNS - 1)], 0, NO_LEVELS)
-                           for b in range(subgame.BOARDS)])
+            rc = np.array([texture.river_class(mode, sub.board(b), tc[b // (sub.turns - 1)], 0, NO_LEVELS)
+                           for b in range(sub.boards)])
         r = rc[:, None] * G + rg
         out.append([f, t, r])
     return out
@@ -123,9 +132,9 @@ def engine_m1(args):
                 continue
             turn_m, river_m = ("none", "none") if mode == "tied" else ("card", "card")
             cols = columns(sub, hg, 0, turn_m, river_m, None)
-            maps = np.zeros((3, 2, H * subgame.BOARDS), np.int64)
+            maps = np.zeros((3, 2, H * sub.boards), np.int64)
             for p in (0, 1):
-                for street, K in enumerate((1, subgame.TURNS, subgame.BOARDS)):
+                for street, K in enumerate((1, sub.turns, sub.boards)):
                     maps[street, p, :H * K] = cols[p][street].T.ravel()       # index h * K + k
             s = solver.subgame(sub, seed=20, maps=maps)
             x = Exact(sub.tree(), sub)
@@ -258,9 +267,70 @@ def line(args):
              columns=s.flat.n_columns, speed=log, flops=rows))
 
 
+YARDSTICK_TURNS = 20
+YARD_SOLVES = [("64 flop textures", "c64"), ("128 flop textures", "c128")] + [(f"{n} only", n) for n in FLOPS]
+
+
+def saved_average(folder):
+    """A saved line's average strategy (plain average), without rebuilding the solver."""
+    from plo import postflop
+    f = postflop.flat(7.5, [3.5, 3.5], 30.0, 1, **postflop.HEADS_UP)
+    strat = np.load(Path(folder) / "strat.npy")
+    out = np.empty_like(strat)
+    for node in range(len(f.node_nact)):
+        a, n = f.node_first[node], f.node_nact[node]
+        block = strat[a:a + n]
+        total = block.sum(axis=0)
+        out[a:a + n] = np.where(total > 0, block / np.where(total > 0, total, 1.0), 1.0 / n)
+    return out
+
+
+def yardstick(args):
+    """Score saved lines (16 turn textures, hand-strength river) by exact best response in the M1 flops'
+    games with a 20-card runout deck, hands free to hold runout cards (card removal weighted exactly)."""
+    import gc
+    done = {(r["solve"], r["name"]) for r in results() if r["step"] == "yardstick"}
+    flop, turn = tables.load("flop"), tables.load("turn")
+    bb, btn, _ = subgame.btn_vs_bb_ranges()
+    cl = load_classes()
+    prepared = []
+    for name, (fs, seed) in FLOPS.items():
+        sub = subgame.make(fs, [bb, btn], 7.5, (3.5, 3.5), 30.0, size=2000, seed=seed, turns=YARDSTICK_TURNS,
+                           removal=True)
+        prepared.append((name, sub, hand_groups(sub, flop, turn)))
+    cids = {name: hg[0][3] for name, _, hg in prepared}
+    del flop, turn
+    gc.collect()
+    for name, sub, hg in prepared:
+        todo = [(label, opt) for label, opt in YARD_SOLVES
+                if (label, name) not in done and (opt not in FLOPS or opt == name)]
+        if not todo:
+            continue
+        t0 = time.time()
+        x = Exact(sub.tree(), sub, solve=False)
+        print(f"{name}: {sub.turns}-card runout, {sub.boards} boards, {sub.size} hands; scorer ready in "
+              f"{time.time() - t0:.0f}s, peak memory {peak_gb():.1f} GB", flush=True)
+        for label, opt in todo:
+            t0 = time.time()
+            folder = f"data/m3b-{opt.replace(' ', '-')}-t16-hand"
+            avg = saved_average(folder)
+            fc = int(cl[f"flop{opt[1:]}"][cids[name]]) if opt in ("c64", "c128") else 0
+            cols = columns(sub, hg, fc, "x", "hand", cl["turn16"])
+            r = score(sub, x, avg, cols)
+            del avg
+            r.update(step="yardstick", solve=label, folder=folder, name=name, turns=sub.turns,
+                     seconds=time.time() - t0, peak_gb=peak_gb())
+            add(r)
+            print(f"  {label}: exact best response wins {r['pct_pot']:.2f}% of pot (BB {100 * r['gains'][0]:.1f}, "
+                  f"BTN {100 * r['gains'][1]:.1f} bb/100), BB value {r['value0']:.3f} ({r['seconds']:.0f}s, "
+                  f"peak {r['peak_gb']:.1f} GB)", flush=True)
+        del x
+        gc.collect()
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=["engine-m1", "classes", "exact", "line"])
+    ap.add_argument("step", choices=["engine-m1", "classes", "exact", "line", "yardstick"])
     ap.add_argument("--deals", type=int, default=100_000_000)
     ap.add_argument("--iterations", type=int, default=150)
     ap.add_argument("--flop", default="none")
@@ -268,7 +338,8 @@ def main():
     ap.add_argument("--river", default="none")
     ap.add_argument("--folder", default=None)
     args = ap.parse_args()
-    {"engine-m1": engine_m1, "classes": build_classes, "exact": exact, "line": line}[args.step](args)
+    {"engine-m1": engine_m1, "classes": build_classes, "exact": exact, "line": line,
+     "yardstick": yardstick}[args.step](args)
 
 
 if __name__ == "__main__":

@@ -85,3 +85,63 @@ def test_sampled_best_response_stays_below_the_exact_one(tiny):
             table[a + pol[node, cols], cols] = 1.0
         policy_gain = x.value(seat, table) - x.value(seat, avg)
         assert abs(100 * policy_gain - held["gain"]) <= 2 * held["ci95"] + 1e-6
+
+
+def _brute_value(sub, x, table):
+    """Player 0's expected result when both play `table`, by walking the tree for every hand pair and every
+    ordered (turn, river) the two hands leave possible, each equally likely."""
+    f, T, H = x.f, sub.turns, sub.size
+    total, z = 0.0, 0.0
+    sig = [x._sigma(table, node, True) for node in range(len(f.node_nact))]
+
+    def walk(node, h, b, t, pay):
+        q, off, k = f.node_player[node], f.node_first[node], (0, t, b)[x.round[node]]
+        v = 0.0
+        for j in range(f.node_nact[node]):
+            pr = sig[node][j, k, h[q]]
+            ch = f.act_child[off + j]
+            if pr == 0.0:
+                continue
+            if ch >= 0:
+                v += pr * walk(ch, h, b, t, pay)
+            else:
+                term = -ch - 1
+                pot, inv = f.term_pot[term], f.term_inv[term, 0]
+                v += pr * (((pot if f.term_live[term, 0] else 0.0) - inv) if f.term_kind[term] == 0
+                           else (pot / 2 - inv) + pot / 2 * pay)
+        return v
+
+    for h0 in range(H):
+        for h1 in range(H):
+            w = sub.weights[0, h0] * sub.weights[1, h1] * sub.valid[h0, h1]
+            if w == 0:
+                continue
+            held = set(sub.hands[0, h0]) | set(sub.hands[1, h1])
+            boards = [b for b in range(sub.boards) if not (set(sub.board(b)[3:]) & held)]
+            for b in boards:
+                pay = np.sign(sub.scores[0, h0, b] - sub.scores[1, h1, b])
+                total += w / len(boards) * walk(0, (h0, h1), b, b // (T - 1), pay)
+            z += w
+    return total / z
+
+
+def test_card_removal_weights_every_board_by_its_chance_given_both_hands():
+    rng = np.random.default_rng(3)
+    w = classes()[1].astype(np.float64)
+    sub = subgame.make("Ks 7d 2c", [rng.random(len(w)), rng.random(len(w))], 7.5, (3.5, 3.5), 30.0, size=8,
+                       seed=5, turns=5, removal=True)
+    assert np.isin(sub.hands[:, :8], sub.runout).any()                     # some hands hold runout cards
+    x = Exact(sub.tree(), sub, solve=False)
+    table = rng.random((x.f.n_actions, x.f.n_columns))
+    assert x.value(0, table) == pytest.approx(_brute_value(sub, x, table), abs=1e-5)
+    assert x.value(0, table) + x.value(1, table) == pytest.approx(0.5, abs=1e-5)
+    nc, gains = x.nash_conv(table)
+    assert min(gains) >= -1e-6
+
+
+def test_card_removal_changes_nothing_when_no_hand_holds_a_runout_card(tiny):
+    sub, x = tiny
+    sub2 = subgame.Subgame(**{**sub.__dict__, "removal": True})
+    y = Exact(sub2.tree(), sub2, solve=False)
+    assert y.nash_conv(x.strat)[0] == pytest.approx(x.nash_conv()[0], rel=1e-4)
+    assert y.value(0, x.strat) == pytest.approx(x.value(0, x.strat), abs=1e-6)

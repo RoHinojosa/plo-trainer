@@ -35,13 +35,22 @@ class Subgame:
     pot: float
     invested: tuple
     stack: float
+    removal: bool = False       # hands may hold runout cards; each board's chance then depends on both hands
 
     @property
     def size(self):
         return self.hands.shape[1]
 
+    @property
+    def turns(self):
+        return len(self.runout)
+
+    @property
+    def boards(self):
+        return self.turns * (self.turns - 1)
+
     def board(self, b):
-        t, r = divmod(b, RIVERS)
+        t, r = divmod(b, self.turns - 1)
         rivers = [c for i, c in enumerate(self.runout) if i != t]
         return np.array(list(self.flop) + [self.runout[t], rivers[r]], np.int64)
 
@@ -53,7 +62,7 @@ class Subgame:
         return kernel.card_data(pair_cdf=self.pair_cdf(), score_tab=self.scores, maps=maps)
 
     def tree(self, **menu) -> Flat:
-        return postflop.flat(self.pot, list(self.invested), self.stack, self.size * BOARDS,
+        return postflop.flat(self.pot, list(self.invested), self.stack, self.size * self.boards,
                              **(menu or postflop.HEADS_UP))
 
 
@@ -80,14 +89,16 @@ def _sample(class_prob, dead, size, rng):
     return hands[idx], count.astype(np.float64) / size
 
 
-def make(flop, ranges, pot, invested, stack, size=2000, seed=0):
+def make(flop, ranges, pot, invested, stack, size=2000, seed=0, turns=TURNS, removal=False):
     """`flop`: e.g. "Ks 7d 2c". `ranges`: per player, the probability that each of the 16,432 hand classes
-    is in the range (player 0 acts first after the flop)."""
+    is in the range (player 0 acts first after the flop). `turns`: size of the runout deck. `removal`: hands
+    may hold runout cards (the exact scorer then weights each board by its chance given both hands; the
+    sampled engine does not support it); otherwise no hand holds one."""
     rng = np.random.default_rng(seed)
     flop = np.array(cards.parse(flop), np.int64)
     rest = np.array([c for c in range(52) if c not in set(flop)])
-    runout = np.sort(rng.choice(rest, TURNS, replace=False))
-    dead = list(flop) + list(runout)
+    runout = np.sort(rng.choice(rest, turns, replace=False))
+    dead = list(flop) + ([] if removal else list(runout))
     picked = [_sample(r, dead, size, rng) for r in ranges]
     H = max(len(h) for h, _ in picked)
     hands = np.zeros((2, H, 4), np.int64)
@@ -100,8 +111,8 @@ def make(flop, ranges, pot, invested, stack, size=2000, seed=0):
     for q in range(4):
         mask |= np.left_shift(np.uint64(1), hands[:, :, q].astype(np.uint64))
     valid = ((mask[0][:, None] & mask[1][None, :]) == 0).astype(np.float32)
-    sub = Subgame(flop, runout, hands, weights, valid, None, pot, tuple(invested), stack)
-    boards = np.array([sub.board(b) for b in range(BOARDS)])
+    sub = Subgame(flop, runout, hands, weights, valid, None, pot, tuple(invested), stack, removal)
+    boards = np.array([sub.board(b) for b in range(sub.boards)])
     sub.scores = _scores(hands, boards)
     return sub
 

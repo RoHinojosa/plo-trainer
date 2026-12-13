@@ -8,6 +8,34 @@ Follow-up to M3 (`reports/m3_line.md`), approved by the owner on 2026-12-12. The
 
 Branch `build/dcfr`. Raw numbers: `reports/m3b.json`. Tools: `tools/m3b.py` (steps: engine-m1, classes, exact, line), `tools/m3b_exact.sh`, `tools/m3b_lines.sh`.
 
+## Update: the 20-card yardstick (2026-12-12)
+
+The owner approved section 6 with a tight scope: score the saved 64-texture, 128-texture and single-flop lines on a 20-card yardstick, with no new solves and no exact solve on the larger game, then delete the saved line solves.
+
+**128 flop textures it is.** On the 20-card yardstick the exact counter-strategy wins:
+
+| Saved line | K♠7♦2♣ | J♥T♥8♣ | 9♠6♠3♠ | Mean |
+|---|---|---|---|---|
+| 64 flop textures | 30.86 | 31.12 | 41.41 | 34.5 |
+| 128 flop textures | 28.57 | 31.59 | 34.49 | 31.6 |
+| That flop only (same turn and river memory) | 17.93 | 16.91 | 19.41 | 18.1 |
+
+Share of the 7.5bb pot. Label: **solved game theory, for these small games only**.
+
+- **128 textures beat 64** by 2.3 points on the dry flop and 6.9 on the monotone flop, and tie on the two-tone flop (−0.5). The 7-card games pointed the same way. The extra flop memory costs 1.2 GB in the full game (9.0 GB of strategy in all, against 7.8 GB).
+- **Sharing strategies across flops still costs 11–15 points** at 128 textures: the 128-texture line against the line solved for that flop alone.
+- **The 7-card games overstated the loss by 5–11 points.** Single-flop lines dropped from 24–28% to 17–19%, and the texture lines by 9–11 points on the dry and two-tone flops. The monotone 64-texture line rose from 36.4% to 41.4%. The 20-card game still allows only 20 of the 49 turn cards, so these figures still overstate the real loss somewhat, by an amount not measured.
+- **No exact solve on the 20-card game:** scoring a line takes about 35 seconds and peaks at 14 GB, but a 150-iteration exact solve would need roughly an hour per flop and more memory. As agreed, the scores alone settle the choice.
+
+**How the yardstick works:**
+
+- Same three flops, ranges and seeds as M1. The runout deck has 20 cards: 20 turns × 19 rivers = 380 boards.
+- Unlike M1, hands may hold runout cards. Keeping them out would have removed 20 of the 49 cards from both ranges. The exact scorer instead weights each turn and river by its chance given both hands (`plo/exact.py`, `removal`).
+- Checked against a brute-force walk over every hand pair and board. With no hand holding a runout card it gives the same scores as the 7-card scorer (`tests/test_postflop.py`).
+- Tool: `tools/m3b.py yardstick`. Raw numbers: `reports/m3b.json`, step `yardstick`.
+
+**Deleted after scoring, as approved:** the nine saved line solves `data/m3b-*` (4.2 GB, of which 3.2 GB was the exact-flop line). Their results stay in `reports/m3b.json`.
+
 ## In short
 
 - **The engine has no bug.** Inside the M1 games, with the same grouping, the sampled engine reaches what the exact solver reaches:
@@ -26,7 +54,7 @@ Branch `build/dcfr`. Raw numbers: `reports/m3b.json`. Tools: `tools/m3b.py` (ste
   - The same line on one flop, with the same memory, scores 27.8 / 27.3 / 23.7% in the M1 games.
   - The exact solver playing inside the M1 games with that memory reaches 10.9 / 9.3 / 9.6%.
   - So about 14–18 points of every line score above come from the 7-card game itself, not from the strategy.
-- **Recommendation for M5:** 64 flop textures (or 128), 16 turn textures, and on the river the hand's own turn strength in 16 levels. Full-game strategy memory: **7.8 GB with 64 flop textures (9.0 GB with 128)** at 12 bytes a cell, against 0.4 GB with no board memory. Next, a larger yardstick (section 6) before tuning further.
+- **Recommendation for M5 (before the yardstick; now 128 flop textures):** 64 flop textures (or 128), 16 turn textures, and on the river the hand's own turn strength in 16 levels. Full-game strategy memory: **7.8 GB with 64 flop textures (9.0 GB with 128)** at 12 bytes a cell, against 0.4 GB with no board memory. Next, a larger yardstick (section 6) before tuning further.
 
 Labels: exact-harness and M1-game scores are **solved game theory, for these small games only**. Line scores are the exact best response in the M1 games against the line's sampled strategy.
 
