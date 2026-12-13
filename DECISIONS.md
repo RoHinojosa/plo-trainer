@@ -247,3 +247,17 @@ M4 results (`reports/m4_three_way.md`):
 - **The 3-way line at scale.** 206,000 deals a second, 7.3 GB peak, 0.38 GB of strategy. Per-seat check at 300M deals: SB 1.01, BB 1.04, BTN 0.81 bb/100 (lower bounds).
 - **Not measured.** No exact score for the 3-way line on real ranges: an exact three-player scorer grows with the cube of the hand count.
 - **For M5 (estimate).** The line comes up on 2.1% of deals (heads-up BTN vs BB 7.0%). Matching this test's 300M deals for it would take about 14 billion deals in the full game, about 20 hours at 200,000 deals a second.
+
+## 2026-12-13: M5 plan proposed (waiting for the owner)
+
+The owner asked for the M5 plan after M4. `reports/m5_plan.md`, measured with `tools/m5_budget.py` (`reports/m5_budget.json`).
+- Walking Baseline v2's strategy over 2M deals: 112 kept lines (56 heads-up, 56 three-way) hold 75.2% of deals. The other 857 lines hold 1.2%.
+- The kept trees have 4,402 / 15,760 / 35,494 postflop actions. The plan's 141,097 was counted before 3-way pots were capped at 2 raises.
+- Memory with the locked board memory: postflop 4.25 GB, preflop 3.14, group tables 3.4. About 10.8 GB for the solve, against 15.7 assumed.
+- Speed, from each tree timed in the line solver: 17.6 µs of postflop walks plus 1.45 µs of preflop per deal, about 52,000 deals/s. Estimated 35,000–50,000 in the real game.
+- Rare lines get few visits (under 0.4% of deals per seat after line 38), so equal training per line is out of reach (500 billion deals). The trial measures each seat's best response over the whole game instead. A per-line warm start is held in reserve.
+
+Proposed for the owner's decision:
+1. The 1.2% of pots outside the kept lines, including 4-way and larger, keep Baseline v2's frozen flop value. This replaces the nearest-line mapping and the 4-way check-down.
+2. The second (batch-weighted) average is dropped from the full solve, saving 4.9 GB.
+
