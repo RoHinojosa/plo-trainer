@@ -261,3 +261,11 @@ Proposed for the owner's decision:
 1. The 1.2% of pots outside the kept lines, including 4-way and larger, keep Baseline v2's frozen flop value. This replaces the nearest-line mapping and the 4-way check-down.
 2. The second (batch-weighted) average is dropped from the full solve, saving 4.9 GB.
 
+
+## 2026-12-13: M5 plan approved
+
+The owner approved the M5 plan as proposed ("Approve as proposed"), with both decisions:
+1. The pots outside the 112 kept lines (1.2% of deals), including 4-way and larger, keep Baseline v2's frozen flop value, flagged as least trusted.
+2. The second (batch-weighted) average is dropped from the full solve.
+
+Steps A (build and test) and B (20M-deal full-size run) go ahead. The 300M-deal trial (step C, estimated 1.7–2.4 h) is asked first.

@@ -157,7 +157,7 @@ def test_averages_are_kept_in_float64_and_older_float32_folders_load_into_float6
 
 def test_discount_scales_positive_and_negative_regrets_separately():
     r = np.array([[2.0, -4.0, 0.0]], np.float32)
-    kernel.discount(r, 0.5, 0.25)
+    kernel.discount(r.reshape(-1), 0.5, 0.25)
     np.testing.assert_array_equal(r, [[1.0, -1.0, 0.0]])
 
 

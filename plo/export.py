@@ -41,8 +41,9 @@ def sample_values(s, avg, deals_per_seat, seed=0, log=print):
     pol, out = np.full(qcnt.shape, -1, np.int8), np.zeros((CHUNKS, 2))
     for seat in range(flat.n_players):
         t = time.time()
-        kernel.run_dev(s.game, flat.n_players, flat.tree_arrays(), s.val, avg, s.ctab, seat, CHUNKS,
-                       deals_per_seat // CHUNKS, 9_000_000 + seed * 100_000_000 + seat * 1_000_000, 0, qsum, qcnt, pol, out)
+        kernel.run_dev(s.game, flat.n_players, flat.tree_arrays(), s.val, avg.reshape(-1), s.ctab, seat, CHUNKS,
+                       deals_per_seat // CHUNKS, 9_000_000 + seed * 100_000_000 + seat * 1_000_000, 0,
+                       qsum.reshape(-1), qcnt.reshape(-1), pol.reshape(-1), out)
         log(f"seat {seat}: {deals_per_seat:,} deals in {time.time() - t:.0f}s")
     return qsum, qcnt
 
