@@ -204,3 +204,19 @@ The owner approved B = 256 per street, with the river as 64 strength levels × 4
 The line settles within its own grouped game (sampled check 0.20 bb/100 per seat, lower bound), but played in the M1 games the exact counter-strategy wins 45 / 52 / 63% of the pot at 300M deals, a little worse than at 20M deals. The strategy depends only on the betting and the current street's group, not on the board. On one flop, the exact solver held to the same rule already loses 14–19% of the pot, against 5–7% when each turn and river card keeps its own strategy. M2's figures (3.3–5.6%) gave every board its own strategy and so measured only part of the cost of grouping. No sign of an engine bug (group lookups agree; tables reproduce M2 per card); the engine has not yet been run inside the M1 games to rule one out completely.
 
 Proposed to the owner, not yet decided: M3b, board memory. A flop strategy per exact flop (0.2 GB on this line, with each flop's own 256 groups), turn and river per board texture class chosen by measurement in the exact harness, an engine-in-M1 check, then this line again.
+
+## 2026-12-12: M3b approved; results
+
+The owner approved M3b: the engine-in-M1 bug check first, then exact-harness texture measurements. A scaling constraint: flop memory per exact flop costs about 32.5 GB in the full 121-line game (6,023 flop actions, 12 bytes a cell), more than the 20 GB free, and would starve rare lines of visits. So a scalable option (64–128 flop textures, or a weighted subset of 74–184 flops) is measured beside it.
+
+Results (`reports/m3b.md`):
+
+- **No engine bug.** Inside the M1 games the engine matches the exact solver under the same grouping: 18.5 / 16.0 / 14.1% against 19.3 / 16.8 / 14.2% tied, and 4.9 / 6.7 / 7.4% against 4.8 / 6.6 / 7.2% per card.
+- **Turn and river.** Most of the loss within a flop is on the river. The best affordable memory is 16 turn textures with the river remembering the hand's own turn strength (16 levels): 10.9 / 9.3 / 9.6% in the exact harness, 6.6 GB in the full game.
+- **Flop.**
+  - 128 textures: 38.1 / 42.6 / 33.3%. 64 textures: 39.8 / 41.2 / 36.4%.
+  - Exact flops: 38.6 / 45.2 / 39.4%, no better at 32.5 GB.
+  - Subsets do worse than textures of the same size: 74 flops 44.2 / 46.7 / 38.8%, 184 flops 39.0 / 44.0 / 41.0%.
+- **Yardstick.** These line scores include about 14–18 points from scoring a full-deck strategy in a game with 7 turn cards.
+
+Proposed to the owner, not yet decided: 64 (or 128) flop textures, 16 turn textures and the hand-strength river for M5, at 7.8 (9.0) GB; and a larger yardstick (20-card runout deck) before further tuning.

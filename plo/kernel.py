@@ -19,24 +19,35 @@ from numba import njit, prange
 
 from plo.evaluator import omaha_score
 from plo.groups import river_play
+from plo.texture import GROUPS, river_class
 
 OMAHA, KUHN, LEDUC, SUBGAME, LINE = 0, 1, 2, 3, 4
 SUB_TURNS = 7          # subgame runout deck: the turn is one of 7 cards, the river one of the other 6
 
 
-def card_data(ctab=None, pair_cdf=None, score_tab=None, line=None):
+def card_data(ctab=None, pair_cdf=None, score_tab=None, line=None, maps=None, memory=None):
     """Card data for deal(): the Omaha class table; for a subgame, the cumulative weight of each hand pair
     (index h0 * H + h1) and every hand's showdown score on each of the 42 boards (2, H, 42); for a line,
     `line` = (ranges (2, 16432): the chance each hand class is in each player's range, then for the flop and
     the turn (plo/tables.py) the stored board and suit swap of every real board and the group table, then
-    the 24 suit swaps and a table of combination counts)."""
+    the 24 suit swaps and a table of combination counts).
+    `maps` (subgame only, optional): (3, 2, M) column of each hand on the flop (index h), turn (h * 7 + t) and
+    river (h * 42 + b), for grouped strategies; default: every hand its own column.
+    `memory` (line only, optional; plo/texture.py): (flop class of each stored flop, turn class of each stored
+    turn board, [river mode, then for the hand mode each shared turn group's level], cumulative weights of the flops to deal, those flops (S, 3)); empty arrays mean
+    no board memory and every flop dealt."""
     if line is None:
         z32, z8 = np.zeros(1, np.int32), np.zeros(1, np.uint8)
         line = (np.zeros((2, 1)), z32, z8, np.zeros((1, 1), np.uint8), z32, z8, np.zeros((1, 1), np.uint8),
                 np.zeros((24, 4), np.int64), np.zeros((53, 5), np.int64))
     return (np.zeros(1, np.int16) if ctab is None else ctab,
             np.ones(1) if pair_cdf is None else pair_cdf,
-            np.zeros((2, 1, 1), np.int64) if score_tab is None else score_tab) + tuple(line)
+            np.zeros((2, 1, 1), np.int64) if score_tab is None else score_tab) + tuple(line) + (
+            np.zeros((3, 2, 1), np.int64) if maps is None else np.ascontiguousarray(maps, np.int64),) + (
+            (np.zeros(0, np.int32), np.zeros(0, np.int32), np.zeros(1, np.int64), np.zeros(0), np.zeros((0, 3), np.int64))
+            if memory is None else (np.asarray(memory[0], np.int32), np.asarray(memory[1], np.int32),
+                                    np.asarray(memory[2], np.int64), np.asarray(memory[3], np.float64),
+                                    np.asarray(memory[4], np.int64).reshape(-1, 3)))
 
 
 @njit(cache=True)
@@ -85,12 +96,12 @@ def column(use2, p, cls, cls2, lazy):
     if use2 == 0:
         return cls[p]
     c = cls2[use2 - 1, p]
-    if c < 0:
+    if c < 0:                                       # -1 - c: the river's board class (plo/texture.py)
         deck, board, t, out, count = lazy
         n = out.shape[0]
         river_play(board, deck[:4 * n].reshape((n, 4)), out, t)
         for q in range(n):
-            cls2[use2 - 1, q] = out[q]
+            cls2[use2 - 1, q] = (-1 - cls2[use2 - 1, q]) * GROUPS + out[q]
         count[0] += 1
         c = cls2[use2 - 1, p]
     return c
@@ -145,9 +156,21 @@ def deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp):
             scores[0, p] = r + (10 if r == pub else 0)
     elif game == LINE:                                  # heads-up line, every flop, hand groups
         ranges, perms, combs = cards[3], cards[10], cards[11]
+        fclass, tclass, rmode, sub_cdf, sub_flops = cards[13], cards[14], cards[15][0], cards[16], cards[17]
+        hand_levels = cards[15][1:]
+        top = 52
+        if sub_cdf.shape[0] > 0:                        # deal only the representative flops, kept at the end
+            s = np.searchsorted(sub_cdf, np.random.random() * sub_cdf[-1], side="right")
+            for j in range(3):
+                c = sub_flops[s, j]
+                for i in range(52):
+                    if deck[i] == c:
+                        deck[i], deck[49 + j] = deck[49 + j], deck[i]
+                        break
+            top = 49
         while True:                                     # both hands, each as likely as its range says
             for i in range(8):
-                _swap_draw(deck, i, 52)
+                _swap_draw(deck, i, top)
             keep = 1.0
             for p in range(2):
                 _sort4(deck[4 * p:4 * p + 4], tmp)
@@ -155,9 +178,16 @@ def deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp):
                 keep *= ranges[p, cls[p]]
             if np.random.random() < keep:
                 break
-        for i in range(5):
-            _swap_draw(deck, 8 + i, 52)
-            board[i] = deck[8 + i]
+        if top == 52:
+            for i in range(5):
+                _swap_draw(deck, 8 + i, 52)
+                board[i] = deck[8 + i]
+        else:
+            for i in range(2):
+                _swap_draw(deck, 8 + i, 49)
+                board[3 + i] = deck[8 + i]
+            for j in range(3):
+                board[j] = deck[49 + j]
         flop = np.empty(3, np.int64)
         turn = np.empty(4, np.int64)
         _sort4(board[:3], flop)
@@ -165,10 +195,12 @@ def deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp):
         for p in range(2):
             hand = deck[4 * p:4 * p + 4]
             cid, idx = place(flop, hand, cards[4], cards[5], perms, combs)
-            cls[p] = cards[6][cid, idx]
+            cls[p] = (fclass[cid] * GROUPS if fclass.shape[0] > 0 else 0) + cards[6][cid, idx]
             cid, idx = place(turn, hand, cards[7], cards[8], perms, combs)
-            cls2[0, p] = cards[9][cid, idx]
-            cls2[1, p] = -1                             # river group: worked out when first needed
+            tc = tclass[cid] if tclass.shape[0] > 0 else 0
+            tg = cards[9][cid, idx]
+            cls2[0, p] = tc * GROUPS + tg
+            cls2[1, p] = -1 - river_class(rmode, board, tc, tg, hand_levels)   # river group: worked out when first needed
             scores[0, p] = omaha_score(hand, board)
     else:                                               # heads-up postflop subgame, plo/subgame.py
         pair_cdf, score_tab = cards[1], cards[2]
@@ -176,11 +208,16 @@ def deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp):
         k = np.searchsorted(pair_cdf, np.random.random() * pair_cdf[-1], side="right")
         t = np.random.randint(SUB_TURNS)
         b = t * (SUB_TURNS - 1) + np.random.randint(SUB_TURNS - 1)
+        maps = cards[12]
         for p in range(2):
             h = k // H if p == 0 else k % H
             cls[p] = h
             cls2[0, p] = h * SUB_TURNS + t
             cls2[1, p] = h * SUB_TURNS * (SUB_TURNS - 1) + b
+            if maps.shape[2] > 1:                       # grouped strategies
+                cls[p] = maps[0, p, cls[p]]
+                cls2[0, p] = maps[1, p, cls2[0, p]]
+                cls2[1, p] = maps[2, p, cls2[1, p]]
             scores[0, p] = score_tab[p, h, b]
 
 

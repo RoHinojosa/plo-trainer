@@ -49,8 +49,8 @@ class Subgame:
         w = self.weights[0][:, None] * self.weights[1][None, :] * self.valid
         return np.cumsum(w.ravel().astype(np.float64))
 
-    def card_data(self):
-        return kernel.card_data(pair_cdf=self.pair_cdf(), score_tab=self.scores)
+    def card_data(self, maps=None):
+        return kernel.card_data(pair_cdf=self.pair_cdf(), score_tab=self.scores, maps=maps)
 
     def tree(self, **menu) -> Flat:
         return postflop.flat(self.pot, list(self.invested), self.stack, self.size * BOARDS,
