@@ -145,3 +145,54 @@ The full solve would continue the same run to 2B deals: about 2.5 more hours, pl
 - or value all pots outside the kept lines by a showdown on the hand's own board instead of the formula.
 
 That would come to the owner with measurements, not run on its own.
+
+## 6. Update: the same run continued to 1B deals (owner approved 2026-12-13)
+
+The owner approved continuing `data/m5-trial` to 1B deals, comparing at 600M and 1B, and holding the six-seat check until the comparison is read.
+
+**The solve.**
+- 300M to 1B deals took 1 h 47 min, including the 600M comparison.
+- It ran at 117,000 deals/s, falling to 109,000.
+- Peak memory was 11.0 GB, in the 17 GB cap.
+- Saves came every 100M deals or so; the last is at 999,993,600 deals.
+
+**The comparison.** Each column is estimated from 2M deals walked with that strategy's plain average (statistical estimate).
+
+| | Trial 300M | Trial 600M | Trial 1B | Baseline v2 302M | Baseline v2 1.8B |
+|---|---|---|---|---|---|
+| Pots outside the kept lines (frozen value) | 6.0% | 4.5% | **3.8%** | 4.0% | 1.2% |
+| 4-way or more | 3.1% | 2.1% | 1.6% | 2.1% | 0.4% |
+| All-in preflop | 11.3% | 7.8% | 6.2% | 8.8% | 3.1% |
+| Everyone folds | 27.7% | 30.0% | 30.6% | 17.2% | 20.5% |
+| Kept lines | 55.0% | 57.7% | 59.4% | 70.0% | 75.2% |
+| First-in limp: UTG / HJ / CO / BTN | 13.7 / 13.1 / 14.7 / 20.4 | 10.9 / 10.8 / 13.3 / 20.2 | **9.4 / 9.9 / 13.0 / 20.4** | 11.1 / 8.6 / 7.0 / 7.2 | 3.2 / 2.3 / 2.2 / 3.5 |
+| First-in raise: UTG / HJ / CO / BTN | 10.3 / 12.1 / 14.6 / 18.9 | 10.4 / 12.6 / 15.3 / 19.5 | 10.6 / 12.8 / 15.3 / 19.6 | 12.0 / 15.3 / 20.1 / 29.3 | 16.0 / 19.9 / 25.0 / 32.7 |
+| BB vs BTN open: call / fold | 27.9 / 61.7 | 29.8 / 59.7 | **31.3 / 58.2** | 64.3 / 29.0 | 66.2 / 26.9 |
+| BB vs CO open: call / fold | 26.8 / 65.0 | 28.1 / 63.8 | 29.4 / 62.5 | 61.7 / 33.3 | 64.3 / 30.9 |
+| SB vs BTN open: call / fold | 12.8 / 76.3 | 10.8 / 78.5 | 9.7 / 79.6 | 17.5 / 73.8 | 21.4 / 70.9 |
+
+The biggest pots outside the kept lines are still 4-way limped pots of 4bb, at 0.15–0.24% each.
+
+**Against the owner's bar for the full solve, none of the three is met:**
+- **Pots outside the kept lines:** 3.8%, falling but above 3%.
+- **Limps:** falling slowly from the early seats; the BTN limp has not moved in 700M deals.
+- **BB defence:** recovering by about 1.5 points per 300M deals. It is still less than half of Baseline v2's.
+
+So the six-seat check was not run.
+
+**What the numbers say about the cause.**
+- **The frozen value is not what keeps the limps up.** Limped pots that see a flop with 2 or 3 players are kept lines, played out with real postflop trees: SB/BB, SB/BB plus one limper, and the BB plus one or two limpers. They hold most limped deals. Only 4-way and bigger limped pots use the frozen value, and those are falling (3.1% → 1.6%).
+- **BB defence is not a frozen-value effect either.** Every single-raised pot of the BB against one opener is a kept line.
+- **The play is changing slowly but steadily, mostly in the direction of Baseline v2.** But at this pace it would take many billions of deals to get there, if it gets there at all.
+- **The live question is therefore different.** Does real postflop play, at the locked board memory and bet sizes, pay the caller less in raised pots and the limper more in limped pots than the old flop formula did? If so, much of the gap is a true result of this game rather than a fault. If not, something in the postflop trees is off.
+
+**Proposal: measure that before changing anything.**
+- Take the trial's 1B strategy and Baseline v2's frozen flop value.
+- For each kept line, compare what each seat expects at the flop under both. The trial's figure is estimated from sampled deals played out with the average strategy; Baseline v2's comes from its formula.
+- Do this for the lines that matter most: BB against each opener, SB/BB limped and raised, and the 3-player limped pots.
+- Cost: minutes, with no new solve.
+
+Then:
+- **Real play pays the BB much less than the formula did:** the gap is a result of this game. The decision becomes whether to accept it or to change the bet sizes or board memory.
+- **Real play pays about the same:** the slow drift is a training problem. Options then include giving the BB's flop play more training, and the 2B-deal continuation.
+- **The pots outside the kept lines:** at 3.8% and falling, valuing them by a showdown on the hand's own board is a small change that could go into either path.

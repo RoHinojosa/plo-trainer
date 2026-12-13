@@ -8,7 +8,7 @@ Three preflop strategies are compared, all as their plain average:
   - Baseline v2 at 1.8B deals (the published baseline).
 For each: first-in raise and limp shares by seat, the answers to a first raise, and, from 2M sampled deals
 walked with the strategy, where hands end (everyone folds, all-in preflop, flop by number of players, kept
-lines against the others). Results go to reports/m5_compare.json.
+lines against the others). Results are added to reports/m5_compare.json; the baselines are measured once.
 """
 import argparse
 import json
@@ -150,8 +150,10 @@ def main():
     sources = [(f"trial, {meta['iterations'] / 1e6:.0f}M deals", lambda: trial_preflop(args.trial)),
                ("Baseline v2, 302M deals", lambda: dense_preflop(CHECKPOINT)),
                ("Baseline v2, 1.8B deals", lambda: dense_preflop(BASELINE))]
-    result = {}
+    result = json.loads(OUT.read_text()) if OUT.exists() else {}    # earlier trial checkpoints are kept
     for name, load in sources:
+        if name.startswith("Baseline") and name in result:
+            continue                                                  # the baselines do not change
         t0 = time.time()
         cfg, flat, avg = load()
         freq = frequencies(flat, avg, cfg.seats)
@@ -170,7 +172,7 @@ def main():
         print("  first in, raise / limp: " + ", ".join(
             f"{s} {100 * v['raise']:.1f}/{100 * v['call']:.1f}" for s, v in freq["first_in"].items()), flush=True)
         del avg
-    OUT.write_text(json.dumps(result, indent=1))
+        OUT.write_text(json.dumps(result, indent=1))
 
 
 if __name__ == "__main__":
