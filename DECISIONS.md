@@ -294,3 +294,9 @@ The trial cannot separate young, uneven postflop training from the frozen value 
 
 Proposed: continue the same run to 1B deals (about 1.7 h), compare at 600M and 1B, check at 1B. Go on to a 2B-deal full solve only if the limps, the pots outside the kept lines and BB defence move back toward Baseline v2's path.
 
+
+## 2026-12-13: M5 trial continued to 1B deals; check held; flop values measured
+
+The owner approved continuing `data/m5-trial` to 1B deals with comparisons at 600M and 1B. The six-seat check was held until the comparison was read, with this bar for going on to the check and the 2B run: pots outside the kept lines under 3%, limps falling, BB defence recovering. At 1B none was met (3.8%, BTN limp unchanged at 20%, BB calls 31% of BTN opens against Baseline v2's 66%), so the check was not run (`reports/m5_trial.md`, section 6).
+
+The owner then approved measuring real postflop play against the v0.1 formula, the BTN's limp and raise values, and the BB's training counts (`reports/m5_flopev.md`). Real play pays the out-of-position preflop caller 7–20 points of equity less than the formula. The BTN's limp/raise mix is in balance with its own values. So Baseline v2 is not the target for BB defence and limping. Open: whether the BB's limped-pot play, trained at a quarter of the limper's rate, is still weak. Waiting for the owner.
