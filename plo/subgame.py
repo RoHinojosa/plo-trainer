@@ -132,3 +132,23 @@ def btn_vs_bb_ranges(folder="data/baseline-v2"):
     btn = avg[f.node_first[btn_node] + j_open]
     bb = avg[f.node_first[bb_node] + j_call]
     return bb, btn, open_label
+
+
+def three_way_ranges(folder="data/baseline-v2"):
+    """SB's, BB's and BTN's ranges when BTN opens, SB calls and BB calls, from a solved preflop folder; in
+    order of play after the flop (SB first)."""
+    from plo import config, solver
+    cfg = config.load()
+    s = solver.preflop(cfg)
+    s.load(folder)
+    avg, f = s.average(), s.flat
+    btn_node = f.paths[("fold",) * 3]
+    j_open = next(j for j in range(f.node_nact[btn_node]) if f.labels[f.node_first[btn_node] + j].startswith("raise"))
+    open_label = f.labels[f.node_first[btn_node] + j_open]
+    sb_node = f.paths[("fold",) * 3 + (open_label,)]
+    bb_node = f.paths[("fold",) * 3 + (open_label, "call")]
+
+    def call(node):
+        labels = f.labels[f.node_first[node]:f.node_first[node] + f.node_nact[node]]
+        return avg[f.node_first[node] + labels.index("call")]
+    return call(sb_node), call(bb_node), avg[f.node_first[btn_node] + j_open], open_label

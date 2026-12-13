@@ -135,13 +135,16 @@ def deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp):
                 board[i] = deck[4 * n + i]
             for p in range(n):
                 scores[k, p] = omaha_score(deck[4 * p:4 * p + 4], board)
-    elif game == KUHN:                                  # n players, n + 1 cards
-        for i in range(n + 1):
+    elif game == KUHN:                                  # n players, n + 1 cards (or len(cards[0]) if larger)
+        m = max(n + 1, cards[0].shape[0])
+        for i in range(m):
             deck[i] = i
         for i in range(n):
-            _swap_draw(deck, i, n + 1)
+            _swap_draw(deck, i, m)
         for p in range(n):
             cls[p] = deck[p]
+            cls2[0, p] = deck[p]                        # same card on later rounds (Kuhn cards on a postflop tree)
+            cls2[1, p] = deck[p]
             scores[0, p] = deck[p]
     elif game == LEDUC:
         for i in range(6):
@@ -154,7 +157,7 @@ def deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp):
             cls[p] = r
             cls2[0, p] = r * 3 + pub
             scores[0, p] = r + (10 if r == pub else 0)
-    elif game == LINE:                                  # heads-up line, every flop, hand groups
+    elif game == LINE:                                  # one postflop line, every flop, hand groups, n players
         ranges, perms, combs = cards[3], cards[10], cards[11]
         fclass, tclass, rmode, sub_cdf, sub_flops = cards[13], cards[14], cards[15][0], cards[16], cards[17]
         hand_levels = cards[15][1:]
@@ -168,11 +171,12 @@ def deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp):
                         deck[i], deck[49 + j] = deck[49 + j], deck[i]
                         break
             top = 49
-        while True:                                     # both hands, each as likely as its range says
-            for i in range(8):
+        nh = 4 * n
+        while True:                                     # every hand as likely as its player's range says
+            for i in range(nh):
                 _swap_draw(deck, i, top)
             keep = 1.0
-            for p in range(2):
+            for p in range(n):
                 _sort4(deck[4 * p:4 * p + 4], tmp)
                 cls[p] = cards[0][((tmp[0] * 52 + tmp[1]) * 52 + tmp[2]) * 52 + tmp[3]]
                 keep *= ranges[p, cls[p]]
@@ -180,19 +184,19 @@ def deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp):
                 break
         if top == 52:
             for i in range(5):
-                _swap_draw(deck, 8 + i, 52)
-                board[i] = deck[8 + i]
+                _swap_draw(deck, nh + i, 52)
+                board[i] = deck[nh + i]
         else:
             for i in range(2):
-                _swap_draw(deck, 8 + i, 49)
-                board[3 + i] = deck[8 + i]
+                _swap_draw(deck, nh + i, 49)
+                board[3 + i] = deck[nh + i]
             for j in range(3):
                 board[j] = deck[49 + j]
         flop = np.empty(3, np.int64)
         turn = np.empty(4, np.int64)
         _sort4(board[:3], flop)
         _sort4(board[:4], turn)
-        for p in range(2):
+        for p in range(n):
             hand = deck[4 * p:4 * p + 4]
             cid, idx = place(flop, hand, cards[4], cards[5], perms, combs)
             cls[p] = (fclass[cid] * GROUPS if fclass.shape[0] > 0 else 0) + cards[6][cid, idx]

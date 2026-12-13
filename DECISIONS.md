@@ -236,3 +236,14 @@ Results, exact best response, share of the pot (K♠7♦2♣ / J♥T♥8♣ / 9�
 | That flop only | 17.9 / 16.9 / 19.4 |
 
 The 7-card games had overstated the loss by 5–11 points. **M5 uses 128 flop textures, 16 turn textures, and on the river the hand's own turn strength in 16 levels: 9.0 GB of strategy in the full game.** The exact solve on the 20-card game was skipped (about an hour per flop). The nine saved line solves (4.2 GB) were deleted.
+
+## 2026-12-12: board memory locked; M4 results
+
+The owner locked the board memory for M5: 128 flop textures, 16 turn textures, 16 turn-strength river levels. M4 was approved (BTN open, SB and BB call, pot 10.5, SPR 2.5, pot-only menu, at most 2 raises per street). Memory note from the owner: the full M5 solve will sit near 15.7 GB (9.0 postflop, 3.1 preflop, 3.6 group tables), which is fine for solving; M6 validation must stay within the 20 GB free, for example one seat at a time.
+
+M4 results (`reports/m4_three_way.md`):
+
+- **Exact three-player check.** Kuhn cards (13-card deck) on the real 3-way postflop tree: the seats' exact best responses win 1.42 / 0.54 / 0.41% of the pot together at 1M / 10M / 100M deals. Our sampled check stays below the exact gain for every seat.
+- **The 3-way line at scale.** 206,000 deals a second, 7.3 GB peak, 0.38 GB of strategy. Per-seat check at 300M deals: SB 1.01, BB 1.04, BTN 0.81 bb/100 (lower bounds).
+- **Not measured.** No exact score for the 3-way line on real ranges: an exact three-player scorer grows with the cube of the hand count.
+- **For M5 (estimate).** The line comes up on 2.1% of deals (heads-up BTN vs BB 7.0%). Matching this test's 300M deals for it would take about 14 billion deals in the full game, about 20 hours at 200,000 deals a second.

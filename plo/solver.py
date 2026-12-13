@@ -143,8 +143,8 @@ def subgame(sub, seed=1, maps=None, **menu) -> Solver:
 
 def line(ranges, flop, turn, seed=1, pot=7.5, invested=(3.5, 3.5), stack=30.0, memory=None, **menu) -> Solver:
     """The sampled engine on one heads-up postflop line over every flop, with hand groups (POSTFLOP_PLAN.md M3).
-    `ranges` (2, 16432): the chance each hand class is in the range of player 0 (first to act after the flop)
-    and player 1. `flop`, `turn`: (tables.Boards, group table) pairs, as tables.load gives them. `memory`:
+    `ranges` (n, 16432): the chance each hand class is in the range of each player, in order of play after
+    the flop (player 0 first); n = len(invested). `flop`, `turn`: (tables.Boards, group table) pairs, as tables.load gives them. `memory`:
     optional board memory (M3b), see kernel.card_data and plo/texture.py."""
     from plo import postflop, tables, texture
     classes = 1
@@ -152,8 +152,10 @@ def line(ranges, flop, turn, seed=1, pot=7.5, invested=(3.5, 3.5), stack=30.0, m
         fc = int(np.max(memory[0])) + 1 if len(memory[0]) else 1
         tc = int(np.max(memory[1])) + 1 if len(memory[1]) else 1
         classes = max(fc, tc, texture.river_classes(int(memory[2][0]), tc))
-    flat = postflop.flat(pot, list(invested), stack, tables.B * classes, **(menu or postflop.HEADS_UP))
-    val = (1, 0.0, 1.0, np.zeros(2, np.int64), np.ones((2, 1)))
+    n = len(invested)
+    flat = postflop.flat(pot, list(invested), stack, tables.B * classes,
+                         **(menu or (postflop.HEADS_UP if n == 2 else postflop.MULTIWAY)))
+    val = (1, 0.0, 1.0, np.zeros(n, np.int64), np.ones((2, 1)))
     s = Solver(flat, kernel.LINE, val, seed)
     s.ctab = kernel.card_data(class_table(), line=tables.line_data(ranges, flop, turn), memory=memory)
     return s

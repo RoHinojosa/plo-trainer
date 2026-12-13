@@ -5,6 +5,7 @@ from numba import njit
 
 from plo import groups, kernel, solver, tables
 from plo.hands import class_table
+from plo.evaluator import omaha_score
 
 
 @pytest.fixture(scope="module")
@@ -138,3 +139,41 @@ def test_river_memory_of_the_hands_own_turn_level(boards):
         groups.river_play(board, hole, want, np.zeros((52, 52), np.int64))
         for p in (0, 1):
             assert river[p] == levels[before[0, p]] * 256 + want[p]
+
+
+def test_three_player_line_deals_follow_each_range_and_groups_come_from_the_tables(boards):
+    """M4: the line deal for three players (SB, BB, BTN after the flop)."""
+    ctab = class_table()
+    (fb, _), (tb, _) = boards
+    ranges = np.zeros((3, 16432))
+    ranges[0, :5000], ranges[1, 5000:11000], ranges[2, 11000:] = 1.0, 1.0, 1.0
+    cards = kernel.card_data(ctab, line=tables.line_data(ranges, *boards))
+    deck, board, tmp = np.arange(52), np.zeros(5, np.int64), np.zeros(4, np.int64)
+    cls, cls2, scores = np.zeros(3, np.int64), np.zeros((2, 3), np.int64), np.zeros((1, 3), np.int64)
+    lazy = (deck, board, np.zeros((52, 52), np.int64), np.zeros(3, np.int64), np.zeros(1, np.int64))
+    key = lambda h: ((h[0] * 52 + h[1]) * 52 + h[2]) * 52 + h[3]
+    for _ in range(200):
+        kernel.deal(kernel.LINE, 3, 1, deck, cards, cls, cls2, scores, board, tmp)
+        before = cls2.copy()
+        river = [kernel.column(2, p, cls, cls2, lazy) for p in range(3)]
+        hole = deck[:12].reshape(3, 4).copy()
+        assert len(set(hole.ravel()) | set(board)) == 17
+        c = [ctab[key(np.sort(h))] for h in hole]
+        assert c[0] < 5000 <= c[1] < 11000 <= c[2]
+        want = np.empty(3, np.int64)
+        groups.river_play(board, hole, want, np.zeros((52, 52), np.int64))
+        for p in range(3):
+            assert cls[p] == fb.place(board[:3], [hole[p]])[1][0] % 256
+            assert before[0, p] == tb.place(board[:4], [hole[p]])[1][0] % 256
+            assert river[p] == want[p]
+            assert scores[0, p] == omaha_score(hole[p], board)
+
+
+def test_kuhn_cards_keep_the_same_column_on_every_postflop_street():
+    from plo import postflop, smallgames
+    f = postflop.flat(10.5, [3.5] * 3, 30.0, 4, **postflop.MULTIWAY)
+    s = solver.small_game(f, kernel.KUHN, seed=2)
+    s.run(2_000_000, chunks=8)
+    pn = smallgames.per_node(f, s.average())
+    gains = [smallgames.best_response_gain(f, pn, smallgames.kuhn3_deals, p) for p in range(3)]
+    assert min(gains) >= -1e-9 and sum(gains) < 0.05 * 10.5
