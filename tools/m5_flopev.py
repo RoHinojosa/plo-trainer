@@ -227,17 +227,7 @@ def training(s, kept, folder, cfg, deals, seed):
           f"{100 * s.lost_updates():.2f}%", flush=True)
     raw = s.vis.astype(np.float64)
     scale = 1e9 / (s.iterations - start)
-    # which line each postflop node belongs to: walk down from each line root
-    nn = len(flat.node_nact)
-    owner = np.full(nn, -1, np.int64)
-    roots = np.flatnonzero(flat.node_line >= 0)
-    for r in roots:
-        stack = [r]
-        while stack:
-            x = stack.pop()
-            owner[x] = flat.node_line[r]
-            a, k = flat.node_first[x], flat.node_nact[x]
-            stack.extend(int(c) for c in flat.act_child[a:a + k] if c >= 0)
+    owner = joint.line_of_node(flat)
     width = np.array(flat.node_width) if flat.node_width is not None else None
     entries = np.load(Path(folder) / "line_visits.npy")
     meta = json.loads((Path(folder) / "meta.json").read_text())

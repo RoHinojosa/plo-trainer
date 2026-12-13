@@ -131,3 +131,35 @@ The columns are updates per 1B deals for a typical spot.
 3. **Both:** option 2 first, then option 1 if the BB's gain in limped pots is small.
 
 **My recommendation:** option 3. The 25-minute check either clears the way to the 2B run, or tells us the limped pots need more training first.
+
+## 5. Update: the BB's best response at 1B deals, with the limped pots on their own (owner approved option 3, 2026-12-13)
+
+**Method.**
+- The same check as the six-seat check: 40M training deals, 40M held-out deals, eps 0.3.
+- It was run for the BB on the trial's 1B-deal strategy. Tool: `tools/m5_bbcheck.py`. Results: `reports/m5_bbcheck.json`. Log: `data/m5-bbcheck.log`.
+- The BB's best-response changes were then played again on the same held-out deals, kept in one part of the game only, with the average everywhere else (`plo/bestresponse.py`, `part_gain`).
+- A small-game test confirms the split adds up: keeping every change reproduces the check exactly, and keeping none gives 0.
+- Values are bb/100, held out, with 95% intervals (statistical confidence). Each is a lower bound on what the BB could win by changing its play there.
+
+| BB's changes kept in… | Held-out gain | Information sets changed |
+|---|---|---|
+| **the whole game** | **0.02 ± 0.05** | 144,996 |
+| preflop only | −0.01 ± 0.04 | 10,903 |
+| postflop, limped pots (15 lines) | 0.018 ± 0.017 | 47,834 |
+| — of which heads-up, checked behind one limper (4 lines) | 0.008 ± 0.016 | 43,152 |
+| postflop, raised pots | 0.018 ± 0.025 | 86,259 |
+
+**How this compares with 300M deals.**
+- The BB's whole-game gain was 0.44 ± 0.05 bb/100 at 300M (priced 52%). It is 0.02 ± 0.05 at 1B (priced 58%; in-sample 0.07).
+- So the BB's play improved a lot between 300M and 1B. And the check could find a leak of the 300M size, but finds none now.
+
+**The limped pots.**
+- Against the old formula, the BB gets about 0.20 bb less in each heads-up limped pot it checks behind in. Over the four such lines that is about 2.2 bb/100 (section 1; estimated EV).
+- The check finds at most 0.04 bb/100 the BB could win back there: the top of the interval of 0.008 ± 0.016 is 0.024, and that of 0.018 ± 0.017 for all limped pots is 0.035.
+- The check is a lower bound. In M1's exact subgames it found 9–21% of the true gain. Even if it found only a tenth here, what the BB could win back would be about 0.4 bb/100 at most, a small part of the 2.2 bb/100 gap.
+
+**Conclusion.**
+- The BB is not leaking heavily in limped pots from under-training, as far as this check can see.
+- The low realization out of position after checking or calling is a result of real postflop play at this board memory and these bet sizes, not of training.
+- The trial's lower BB defence and the BTN's limping stand as answers of this game.
+- With the owner's agreement, the 2B solve is to be judged by the six-seat best-response check and stability between checkpoints, not by distance from Baseline v2.

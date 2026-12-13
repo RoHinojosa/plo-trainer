@@ -177,6 +177,26 @@ def best_response(s, seat, train_deals, eval_deals, eps=0.1, min_ess=MIN_ESS, z=
     return pol, report
 
 
+def part_gain(s, avg, pol, keep_nodes, seat, eval_deals, seed=0, chunks=96):
+    """Held-out gain (per 100 hands, 95% interval) of a best-response policy with the seat's changes kept only at
+    keep_nodes and the average everywhere else, on the same fresh deals and draws as best_response's own
+    held-out check: keeping every node gives exactly its result, keeping none gives 0."""
+    flat = s.flat
+    pol = pol.reshape(-1)
+    part = np.full_like(pol, -1)
+    for node in keep_nodes:
+        a = flat.node_cbase[node]
+        w = flat.node_width[node] if flat.node_width is not None else flat.n_columns
+        part[a:a + w] = pol[a:a + w]
+    per = max(1, eval_deals // chunks)
+    out = np.zeros((chunks, 5))
+    kernel.run_eval(s.game, flat.n_players, flat.tree_arrays(), s.val, avg.reshape(-1), part, s.ctab, seat, chunks,
+                    per, 900_000_000 + 1_000_000 * seed + 10_000 * seat, RARE, max_decisions(flat), out,
+                    flat.node_cbase)
+    gain, ci = _ci(out[:, 0].sum(), out[:, 1].sum(), per * chunks)
+    return dict(gain=100 * gain, ci95=100 * ci, changed_info_sets=int((part >= 0).sum()))
+
+
 def _coverage(flat, avg, pol, h, t, n, min_ess):
     """Coverage of the hero's information sets, flattened over (node, column) cells."""
     if not flat.dense:

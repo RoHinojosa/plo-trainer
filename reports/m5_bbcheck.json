@@ -1,0 +1,67 @@
+[
+ {
+  "deals": 999993600,
+  "seat": "BB",
+  "check_deals": 40000000,
+  "held_out": {
+   "gain": 0.023908619050503788,
+   "ci95": 0.046663907498019824,
+   "label": "held-out: unbiased for the policy found, so a lower bound on the best-response gain"
+  },
+  "in_sample": 0.0655448139014414,
+  "priced": 0.5758822459568546,
+  "rare_branch": {
+   "deal_share": 0.0006578260525216841,
+   "gain": -0.024647287432503637,
+   "ci95": 0.009386232412471052,
+   "label": "part of the held-out gain from deals where the policy took an action avg plays less than 5% of the time"
+  },
+  "levels": 7,
+  "changed_info_sets": 144996,
+  "split": {
+   "preflop": {
+    "gain": -0.013383315616591673,
+    "ci95": 0.03604731251994555,
+    "changed_info_sets": 10903,
+    "nodes": 1623
+   },
+   "postflop, limped pots": {
+    "gain": 0.018119403991046387,
+    "ci95": 0.016597059929087842,
+    "changed_info_sets": 47834,
+    "nodes": 4513
+   },
+   "postflop, limped heads-up, checked behind one limper": {
+    "gain": 0.007565637105019368,
+    "ci95": 0.015571784871172974,
+    "changed_info_sets": 43152,
+    "nodes": 1113
+   },
+   "postflop, raised pots": {
+    "gain": 0.017580028128045003,
+    "ci95": 0.02480935491595746,
+    "changed_info_sets": 86259,
+    "nodes": 2896
+   }
+  },
+  "limped_lines": [
+   "SB/BB (fold / fold / fold / fold / limp / check)",
+   "SB/BB/UTG (limp / fold / fold / fold / limp / check)",
+   "SB/BB/HJ (fold / limp / fold / fold / limp / check)",
+   "SB/BB/BTN (fold / fold / fold / limp / limp / check)",
+   "SB/BB/CO (fold / fold / limp / fold / limp / check)",
+   "BB/BTN (fold / fold / fold / limp / fold / check)",
+   "BB/UTG (limp / fold / fold / fold / fold / check)",
+   "BB/CO (fold / fold / limp / fold / fold / check)",
+   "BB/HJ (fold / limp / fold / fold / fold / check)",
+   "BB/UTG/BTN (limp / fold / fold / limp / fold / check)",
+   "BB/UTG/CO (limp / fold / limp / fold / fold / check)",
+   "BB/UTG/HJ (limp / limp / fold / fold / fold / check)",
+   "BB/HJ/BTN (fold / limp / fold / limp / fold / check)",
+   "BB/CO/BTN (fold / fold / limp / limp / fold / check)",
+   "BB/HJ/CO (fold / limp / limp / fold / fold / check)"
+  ],
+  "seconds": 1413.539633512497,
+  "peak_gb": 11.142776
+ }
+]

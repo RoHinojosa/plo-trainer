@@ -60,6 +60,12 @@ def test_a_kept_line_is_attached_with_its_seats_pots_and_streets(btn_bb):
     assert (flat.term_kind == 3).sum() > 0 and (flat.term_kind == 2).sum() == 968
 
 
+def test_every_postflop_node_belongs_to_its_kept_line(btn_bb):
+    _, flat, _ = btn_bb
+    owner = joint.line_of_node(flat)
+    np.testing.assert_array_equal(owner, np.where(flat.node_use2 > 0, 0, -1))
+
+
 def test_street_sized_tables_tile_without_gaps(btn_bb):
     _, flat, _ = btn_bb
     size = flat.node_nact.astype(np.int64) * flat.node_width
@@ -159,3 +165,21 @@ def test_best_response_runs_on_a_joint_game_and_reports_like_a_dense_one():
         assert 0.0 <= rep["coverage"]["priced_decision_share"] <= 1.0
         assert abs(rep["held_out"]["gain"]) < 5 * rep["held_out"]["ci95"] + 1.0
     assert lean["coverage"]["priced_decision_share"] > 0.5 and flat.dense
+
+
+def test_a_best_response_kept_in_part_of_the_game_scores_on_the_same_deals():
+    from plo.bestresponse import best_response, part_gain
+    ragged = joint.flatten(kuhn_root(), 3, kuhn_kept(), 30.0, (5, 5, 5, 6))
+    r = solver.small_game(ragged, kernel.KUHN, seed=11)
+    r.ctab = kernel.card_data(np.zeros(5, np.int16))
+    r.run(300_000)
+    avg = r.average()
+    pol, rep = best_response(r, 2, 200_000, 200_000, chunks=4, avg=avg)
+    mine = np.flatnonzero(ragged.node_player == 2)
+    whole = part_gain(r, avg, pol, mine, 2, 200_000, chunks=4)
+    assert whole["gain"] == pytest.approx(rep["held_out"]["gain"], abs=1e-9)
+    assert part_gain(r, avg, pol, [], 2, 200_000, chunks=4)["gain"] == 0.0
+    owner = joint.line_of_node(ragged)
+    pre = part_gain(r, avg, pol, mine[owner[mine] < 0], 2, 200_000, chunks=4)
+    post = part_gain(r, avg, pol, mine[owner[mine] >= 0], 2, 200_000, chunks=4)
+    assert pre["changed_info_sets"] + post["changed_info_sets"] == whole["changed_info_sets"]

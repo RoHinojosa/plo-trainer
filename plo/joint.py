@@ -117,6 +117,19 @@ def flatten(root, n, kept, stack, widths, menus=None):
         node_line=np.array(line_of, np.int32))
 
 
+def line_of_node(flat):
+    """Kept line of every node: its line number for the nodes of that line's postflop tree, -1 for preflop."""
+    owner = np.full(len(flat.node_nact), -1, np.int64)
+    for r in np.flatnonzero(flat.node_line >= 0):
+        stack = [int(r)]
+        while stack:
+            x = stack.pop()
+            owner[x] = flat.node_line[r]
+            a, k = flat.node_first[x], flat.node_nact[x]
+            stack.extend(int(c) for c in flat.act_child[a:a + k] if c >= 0)
+    return owner
+
+
 def size(flat):
     """Decision nodes and actions per betting round (preflop, flop, turn, river), cells, terminals by kind."""
     nodes, acts = [0, 0, 0, 0], [0, 0, 0, 0]
