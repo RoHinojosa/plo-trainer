@@ -276,3 +276,21 @@ Steps A (build and test) and B (20M-deal full-size run) go ahead. The 300M-deal 
 - 20M-deal run: 11.0 GB peak; 135,000 deals/s from a cold start (not yet representative: untrained preflop play rarely reaches the big lines).
 - The best-response check keeps only the hero's own tables. For trees with street-sized nodes its coverage summary works node by node, with a binned median sample size (within 12%). The largest seat's check peaks at 11.1 GB.
 
+
+## 2026-12-13: M5 step C approved
+
+The owner approved step C: the 300M-deal trial with checkpoints every 50M, the six-seat best-response check, and the comparison against Baseline v2 at 302M and 1.8B deals, in a 17 GB memory-capped unit. The owner approved deleting `data/m5-smoke` (6.9 GB, the 20M-deal run); deleted.
+
+## 2026-12-13: M5 trial results (waiting for the owner)
+
+`reports/m5_trial.md`. 300M deals in 41 minutes (114,000–130,000 deals/s, 3 times the estimate; 11.0 GB). Held-out best response per seat 0.44–1.55 bb/100, sum 5.60 (lower bound; BB only 52% of decisions priced).
+
+Against Baseline v2 at the same deal count (302M checkpoint):
+- BB calls 25–28% of opens against 59–64%.
+- First-in limps 13–20% against 7–11% (SB aside).
+- Pots outside the kept lines (frozen flop value) take 6.0% of deals against 4.0%. The plan's warning line was 3%.
+
+The trial cannot separate young, uneven postflop training from the frozen value drawing play.
+
+Proposed: continue the same run to 1B deals (about 1.7 h), compare at 600M and 1B, check at 1B. Go on to a 2B-deal full solve only if the limps, the pots outside the kept lines and BB defence move back toward Baseline v2's path.
+
