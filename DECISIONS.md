@@ -332,3 +332,7 @@ The owner approved the plan (`reports/trainer_export_plan.md`) with all four of 
 4. the trainer opens with Postflop Baseline v1 by default; Baseline v2 stays selectable.
 
 Steps E1–E4 go on `build/trainer-postflop`. The E5 export run waits for the owner's OK.
+
+## 2026-12-14: M7 export run at 300M deals per seat
+
+After the dry runs showed that weighting each sample by the hero's own reach prices fewer drills than the plan counted (about 73% at 100M deals per seat, river 55%), the owner chose 300M deals per seat for the export run (about 3 h, about 90% of drills priced, projected).
