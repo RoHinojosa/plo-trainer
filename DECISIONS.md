@@ -304,3 +304,10 @@ The owner then approved measuring real postflop play against the v0.1 formula, t
 ## 2026-12-13: Baseline v2 is not the target for BB defence or limping; BB check at 1B
 
 The owner agreed that Baseline v2 is no longer the target for BB defence or limping, since its formula overpaid the out-of-position caller. The 2B solve is to be judged by the six-seat best-response check and stability between checkpoints, once the BB is shown not to leak heavily in limped pots. The owner approved option 3: the BB's best response at 1B with the limped-pot gain measured on its own. The result is 0.02 ± 0.05 bb/100 for the whole game and 0.018 ± 0.017 for limped pots alone (held out, lower bounds), so no heavy leak is visible (`reports/m5_flopev.md`, section 5). Waiting for the owner's go-ahead for the 2B run.
+
+## 2026-12-13: M6, Postflop Baseline v1 at 2B deals (waiting for the owner)
+
+The owner approved continuing `data/m5-trial` to 2B deals under the 17 GB cap with regular checkpoints, then the six-seat best-response check, then the Postflop Baseline v1 report. Full copies of the tables were kept at 1.0, 1.1, 1.3, 1.5, 1.8 and 2.0B deals (41 GB; `tools/m5.py solve --keep-every`). Results (`reports/postflop_baseline_v1.md`):
+- six-seat held-out gain 0.50 ± 0.10 bb/100 summed, down from 5.60 at 300M (lower bound; UTG to CO still clearly above zero; BB 59% priced);
+- the average strategy moved 5.5 points over the last billion deals (`tools/m6_stability.py`), about 1.5 times Preflop Baseline v2's preflop movement over the same doubling, so the solution has not settled;
+- limps stay (BTN 20.7%, UTG 8.3%), the BB calls 27–33% of opens, and 3.4% of deals still use the frozen flop formula.

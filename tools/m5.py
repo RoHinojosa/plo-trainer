@@ -1,6 +1,6 @@
 """M5: preflop and postflop solved as one game (reports/m5_plan.md, approved by the owner 2026-12-13).
 
-    .venv/bin/python tools/m5.py solve --deals N [--folder data/m5-trial] [--every 50000000]   # resumable
+    .venv/bin/python tools/m5.py solve --deals N [--folder data/m5-trial] [--every 50000000] [--keep-every 500000000]
     .venv/bin/python tools/m5.py check --folder F [--seats 0,1,...] [--deals 4000000]
 
 The 112 kept lines come from reports/m5_budget.json (tools/m5_budget.py reach). Board memory as locked:
@@ -10,6 +10,7 @@ Results are added to reports/m5.json under --key (default: the folder name).
 import argparse
 import json
 import resource
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -73,6 +74,7 @@ def solve(args):
     _, kept = kept_lines()
     log = []
     next_save = s.iterations + args.every
+    next_keep = (s.iterations // args.keep_every + 1) * args.keep_every if args.keep_every else None
     while args.deals - s.iterations >= max(solver.CHUNKS, BATCH // 100):     # skip a tiny last batch
         t0, r0, d0 = time.time(), s.rivers, s.iterations
         s.run(min(BATCH, args.deals - s.iterations))
@@ -81,13 +83,17 @@ def solve(args):
         log.append(row)
         print(f"{s.iterations:,} deals: {row['deals_per_s']:,.0f} deals/s, river group on "
               f"{100 * row['river_share']:.1f}% of deals, peak memory {row['peak_gb']:.1f} GB", flush=True)
-        if s.iterations >= next_save or args.deals - s.iterations < max(solver.CHUNKS, BATCH // 100):
+        last = args.deals - s.iterations < max(solver.CHUNKS, BATCH // 100)
+        if s.iterations >= next_save or last:
             t1 = time.time()
             s.save(folder, dict(game="preflop with the 112 kept lines' postflop trees", lines=len(kept),
                                 groups=tables.B, memory="128 flop textures, 16 turn textures, river: hand's turn "
                                 "strength (16)", other_lines="Baseline v2 frozen flop value", stack=cfg.stack_bb))
             print(f"saved in {time.time() - t1:.0f}s", flush=True)
             next_save = s.iterations + args.every
+            if next_keep and (s.iterations >= next_keep or last):     # the final tables are always kept
+                keep(folder)
+                next_keep = (s.iterations // args.keep_every + 1) * args.keep_every
     data = json.loads(OUT.read_text()) if OUT.exists() else {}
     record(key, "solve", data.get(key, {}).get("solve", []) + log)
     record(key, "visits", visit_table(s, kept))
@@ -96,6 +102,17 @@ def solve(args):
         print(f"  {r['line']:12s} pot {r['pot']:5.1f}: walks per deal "
               + " ".join(f"{100 * a:5.1f}%/{100 * b:5.1f}%" for a, b in zip(r["solve"], r["measured"]))
               + "  (this solve / Baseline v2)", flush=True)
+
+
+def keep(folder):
+    """A full copy of the saved tables in checkpoints/<deals>, so later checkpoints can be compared with it."""
+    meta = json.loads((folder / "meta.json").read_text())
+    dest = folder / "checkpoints" / f"{meta['iterations']:013d}"
+    dest.mkdir(parents=True, exist_ok=True)
+    for f in folder.iterdir():
+        if f.is_file():
+            shutil.copy2(f, dest / f.name)
+    print(f"kept a copy in {dest}", flush=True)
 
 
 def check(args):
@@ -132,6 +149,8 @@ def main():
     ap.add_argument("--folder", default="data/m5-trial")
     ap.add_argument("--key", default=None)
     ap.add_argument("--every", type=int, default=50_000_000, help="solve: save every this many deals")
+    ap.add_argument("--keep-every", type=int, default=None,
+                    help="solve: also keep a full copy of the tables in checkpoints/ every this many deals")
     ap.add_argument("--seats", default="0,1,2,3,4,5")
     args = ap.parse_args()
     if args.deals is None:
