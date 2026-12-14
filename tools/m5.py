@@ -74,7 +74,9 @@ def solve(args):
     _, kept = kept_lines()
     log = []
     next_save = s.iterations + args.every
-    next_keep = (s.iterations // args.keep_every + 1) * args.keep_every if args.keep_every else None
+    # the next multiple of --keep-every after the current count, rounded: a run resumed a few thousand deals
+    # short of a multiple (saves land just short of or past round numbers) does not keep a copy at once
+    next_keep = (round(s.iterations / args.keep_every) + 1) * args.keep_every if args.keep_every else None
     while args.deals - s.iterations >= max(solver.CHUNKS, BATCH // 100):     # skip a tiny last batch
         t0, r0, d0 = time.time(), s.rivers, s.iterations
         s.run(min(BATCH, args.deals - s.iterations))
@@ -93,7 +95,7 @@ def solve(args):
             next_save = s.iterations + args.every
             if next_keep and (s.iterations >= next_keep or last):     # the final tables are always kept
                 keep(folder)
-                next_keep = (s.iterations // args.keep_every + 1) * args.keep_every
+                next_keep = (round(s.iterations / args.keep_every) + 1) * args.keep_every
     data = json.loads(OUT.read_text()) if OUT.exists() else {}
     record(key, "solve", data.get(key, {}).get("solve", []) + log)
     record(key, "visits", visit_table(s, kept))

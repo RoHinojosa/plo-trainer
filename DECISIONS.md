@@ -311,3 +311,14 @@ The owner approved continuing `data/m5-trial` to 2B deals under the 17 GB cap wi
 - six-seat held-out gain 0.50 ± 0.10 bb/100 summed, down from 5.60 at 300M (lower bound; UTG to CO still clearly above zero; BB 59% priced);
 - the average strategy moved 5.5 points over the last billion deals (`tools/m6_stability.py`), about 1.5 times Preflop Baseline v2's preflop movement over the same doubling, so the solution has not settled;
 - limps stay (BTN 20.7%, UTG 8.3%), the BB calls 27–33% of opens, and 3.4% of deals still use the frozen flop formula.
+
+## 2026-12-14: Postflop Baseline v1 is the 4B-deal solution
+
+The owner skipped a second seed and postflop trees for the 3.3% of pots outside the kept lines, and approved continuing `data/m5-trial` to 4B deals with the six-seat recheck, under the 17 GB cap. The 4B solution, once checked, is the final 30bb Postflop Baseline v1, to be exported to the trainer. The owner allowed pruning the kept copies to 2B and 4B only; the intermediate copies were measured first, then deleted.
+
+Results at 4B (`reports/postflop_baseline_v1.md`):
+- six-seat held-out gain 0.07 ± 0.09 bb/100 summed (lower bound; UTG 0.10 ± 0.03 the only seat above zero; BB 59% priced);
+- the average moved 4.7 points from 2B to 4B, against 5.5 from 1B to 2B;
+- the SB's limp/raise split and the BB's calls are still trending by 1–2 points; open-raises and the BTN's limps are settled.
+
+The baseline's tables are kept unchanged in `data/m5-trial/checkpoints/0003999974400`. Export to the trainer is the next step, waiting for the owner's review.

@@ -1,6 +1,6 @@
 """M6: how much the M5 joint solve still moves between its kept checkpoints.
 
-    .venv/bin/python tools/m6_stability.py [--folder data/m5-trial]
+    .venv/bin/python tools/m6_stability.py [--folder data/m5-trial] [--out reports/m6_stability.json]
 
 The kept copies in <folder>/checkpoints/ and the folder's own (latest) tables are compared in deal order:
 each checkpoint with the next, and the first with the latest. For every decision and every column (hand
@@ -13,7 +13,7 @@ added up, weighted by how often the column was visited by the later checkpoint:
     recent play already looks like the average, so the average will not move much further.
 Columns not visited by the earlier checkpoint are reported as new weight. Results are grouped by betting
 round and seat, with postflop decisions also split into limped and raised pots, and saved to
-reports/m6_stability.json. Every figure is a measure of the approximation's movement, not of its distance
+--out (default reports/m6_stability.json). Every figure is a measure of the approximation's movement, not of its distance
 from an equilibrium.
 """
 import argparse
@@ -108,6 +108,8 @@ def node_groups(flat, cfg, kept):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--folder", default="data/m5-trial")
+    ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--since", type=int, default=0, help="leave out checkpoints before this many deals")
     args = ap.parse_args()
     t0 = time.time()
     cfg = config.load()
@@ -119,7 +121,8 @@ def main():
     points = {}
     for f in sorted((folder / "checkpoints").iterdir()) + [folder]:
         it = json.loads((f / "meta.json").read_text())["iterations"]
-        points.setdefault(it, f)                       # the latest kept copy and the folder may be the same
+        if it >= args.since:
+            points.setdefault(it, f)                       # the latest kept copy and the folder may be the same
     order = sorted(points)
     pairs = list(zip(order, order[1:])) + ([(order[0], order[-1])] if len(order) > 2 else [])
     rows = []
@@ -145,7 +148,7 @@ def main():
                       f"{100 * g['moved_over_10_points']:5.1f}% of the weight, recent play "
                       f"{100 * (g['recent_play'] or 0):5.2f} points from the average, new weight "
                       f"{100 * g['new_weight']:.2f}%", flush=True)
-    OUT.write_text(json.dumps(dict(folder=str(folder), checkpoints=order, pairs=rows), indent=1))
+    Path(args.out).write_text(json.dumps(dict(folder=str(folder), checkpoints=order, pairs=rows), indent=1))
     print(f"done in {time.time() - t0:.0f}s", flush=True)
 
 
