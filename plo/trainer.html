@@ -20,7 +20,9 @@
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
   .title { font-weight:600; }
   .sub { color:var(--mute); font-size:14px; }
-  .hand { display:flex; gap:8px; margin:14px 0; }
+  .hand { display:flex; gap:8px; margin:14px 0; align-items:center; }
+  .hand .lbl { min-width:64px; color:var(--mute); font-size:13px; }
+  .hand.board .c { background:var(--card); }
   .c { min-width:56px; padding:8px 0; text-align:center; font-size:26px; font-weight:600; border:1px solid var(--line); border-radius:8px; background:var(--bg); }
   .c.r { color:var(--red); }
   .choices { display:flex; flex-wrap:wrap; gap:8px; }
@@ -45,9 +47,15 @@
   <div class="controls">
     <label>Practise <select id="group">
       <option value="all">All spots</option>
-      <option value="open">Opening (everyone folds to you)</option>
-      <option value="vs_open">Facing an open</option>
-      <option value="vs_3bet">You opened and got 3-bet</option>
+      <option value="preflop">Preflop: all</option>
+      <option value="open">Preflop: opening (everyone folds to you)</option>
+      <option value="vs_open">Preflop: facing an open</option>
+      <option value="vs_3bet">Preflop: you opened and got 3-bet</option>
+      <option value="vs_limp">Preflop: facing a limp</option>
+      <option value="postflop" class="post">Postflop: all streets</option>
+      <option value="flop" class="post">Flop</option>
+      <option value="turn" class="post">Turn</option>
+      <option value="river" class="post">River</option>
     </select></label>
     <label><input type="checkbox" id="focus"> More of what I get wrong</label>
     <label>Allow a mistake of up to <b id="allowShow"></b> bb <input type="range" id="allow" min="0" max="0.5" step="0.01"></label>
@@ -64,6 +72,8 @@ let current = null, answered = false;
 const suitClass = c => (c[1] === 'd' || c[1] === 'h') ? 'c r' : 'c';
 const SYMBOL = {c:'♣', d:'♦', h:'♥', s:'♠'};
 const fmt = x => x.toFixed(2);
+const num = x => +x.toFixed(2);
+const cardsHTML = cs => cs.map(c => `<div class="${suitClass(c)}">${c[0] === 'T' ? '10' : c[0]}${SYMBOL[c[1]]}</div>`).join('');
 
 async function getJSON(url, options) { const r = await fetch(url, options); return r.json(); }
 
@@ -71,11 +81,15 @@ async function deal() {
   const q = 'group=' + $('group').value + '&focus=' + ($('focus').checked ? 1 : 0);
   current = await getJSON('/deal?' + q); answered = false;
   $('feedback').hidden = true;
+  const post = current.board.length > 0;
+  const stacks = post ? `${num(current.behind)} behind` : `stacks ${current.stack} bb`;
   $('spot').innerHTML =
     `<div class="title">${current.title}</div>
-     <div class="sub">${current.history}. Pot ${current.pot}, ${current.to_call > 0 ? current.to_call + ' to call' : 'nothing to call'}, stacks ${current.stack} bb.</div>
+     <div class="sub">${current.history}. Pot ${num(current.pot)}, ${current.to_call > 0 ? num(current.to_call) + ' to call' : 'nothing to call'}, ${stacks}.</div>
      ${current.caution ? `<div class="sub caution">Least trusted spot: ${current.caution}.</div>` : ''}
-     <div class="hand">${current.cards.map(c => `<div class="${suitClass(c)}">${c[0] === 'T' ? '10' : c[0]}${SYMBOL[c[1]]}</div>`).join('')}</div>
+     ${post ? `<div class="hand board"><span class="lbl">Board</span>${cardsHTML(current.board)}</div>` : ''}
+     <div class="hand">${post ? '<span class="lbl">You</span>' : ''}${cardsHTML(current.cards)}</div>
+     ${post ? `<div class="sub">${current.note}.</div>` : ''}
      <div class="choices">${current.choices.map(c => `<button data-i="${c.index}">${c.text} <kbd>${c.index + 1}</kbd></button>`).join('')}</div>`;
   document.querySelectorAll('.choices button').forEach(b => b.onclick = () => answer(+b.dataset.i));
 }
@@ -84,7 +98,8 @@ async function answer(i) {
   if (answered) return; answered = true;
   document.querySelectorAll('.choices button').forEach(b => b.disabled = true);
   const v = await getJSON('/answer', {method: 'POST', body: JSON.stringify({
-    spot: current.spot, cls: current.cls, choice: i, cards: current.cards, allowance: +$('allow').value})});
+    spot: current.spot, cls: current.cls, choice: i, cards: current.cards, board: current.board,
+    allowance: +$('allow').value})});
   const rows = v.actions.map((a, j) => `<tr class="${j === v.best ? 'best' : ''} ${j === i ? 'mine' : ''}">
       <td>${a.label}</td><td class="n">${(a.freq * 100).toFixed(0)}%</td><td class="n">${a.ev === null ? '-' : (a.ev >= 0 ? '+' : '') + fmt(a.ev)}</td></tr>`).join('');
   const verdict = v.correct
@@ -104,6 +119,7 @@ async function answer(i) {
 async function loadStats() {
   const s = await getJSON('/stats');
   $('note').textContent = s.note;
+  if (!s.postflop) document.querySelectorAll('option.post').forEach(o => o.remove());
   if (!$('allow').dataset.set) { $('allow').value = s.allowance; $('allow').dataset.set = 1; $('allowShow').textContent = (+$('allow').value).toFixed(2); }
   const t = s.totals, pct = t.hands ? (100 * t.correct / t.hands).toFixed(0) + '%' : '-';
   $('stats').innerHTML =
