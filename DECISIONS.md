@@ -322,3 +322,13 @@ Results at 4B (`reports/postflop_baseline_v1.md`):
 - the SB's limp/raise split and the BB's calls are still trending by 1–2 points; open-raises and the BTN's limps are settled.
 
 The baseline's tables are kept unchanged in `data/m5-trial/checkpoints/0003999974400`. Export to the trainer is the next step, waiting for the owner's review.
+
+## 2026-12-14: M7, Postflop Baseline v1 in the trainer
+
+The owner approved the plan (`reports/trainer_export_plan.md`) with all four of the proposed picks:
+1. the value pass uses 100M deals per seat (about 2 h);
+2. four limped-pot preflop spots are added: the BB facing the SB's limp, and facing one limper from the CO, the BTN and the SB;
+3. postflop drills are dealt as often as they come up in play, with rare spots capped so they still appear;
+4. the trainer opens with Postflop Baseline v1 by default; Baseline v2 stays selectable.
+
+Steps E1–E4 go on `build/trainer-postflop`. The E5 export run waits for the owner's OK.
