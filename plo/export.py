@@ -121,6 +121,7 @@ if __name__ == "__main__":
 
 POOL_CHUNKS = 32         # chunks of deals; each adds into its own rows, so this many copies of the value tables
 DECISIONS_PER_DEAL = 24  # room per dealt hand for its postflop decisions (three-way, two raises a street)
+HAND_ROOM = 256          # room per kept hand for its records: its decisions and ends, every answer followed
 
 
 def _halves(s, avg, slot, qoff, n_q, n_slots, deals_per_seat, seed, log):
@@ -161,30 +162,58 @@ def _spot_noise(rows, halves, qoff, nact, weight):
 
 
 def build_full(s, avg, out, deals_per_seat, *, name, listing, seats, blinds, stack, pool_deals=2_000_000,
-               pool_target=300_000, seed=0, post_caution=None, log=print, extra_meta=None):
+               hands=40_000, seed=0, post_caution=None, log=print, extra_meta=None):
     """Write the trainer's file for a solution of the full game. `s`: its solver (flat, game, settings, card
-    data); `avg`: its average strategy, one-dimensional; `listing`: the preflop spots (plo.spots). The drills
-    are dealt first; then one value pass records the preflop spots' columns and the drills' columns.
+    data); `avg`: its average strategy, one-dimensional; `listing`: the preflop spots (plo.spots). The hands
+    are dealt first and kept whole, flop to showdown, for every answer the hero could give; then one value
+    pass records the preflop spots' columns and the columns of every hero decision in them.
     `post_caution(info) -> str` flags least-trusted postflop spots."""
     from plo import drills
     flat = s.flat
+    n = flat.n_players
     rng = np.random.default_rng(seed)
-    # 1. the drills, dealt as they come up in play
+    deal_seed = 77_000_000 + seed * 10_000_000
+    # 1. hands dealt as they come up in play: every seat that reaches a postflop decision starts one
     per = max(1, pool_deals // POOL_CHUNKS)
     rec = np.zeros((POOL_CHUNKS, per * DECISIONS_PER_DEAL, drills.POOL_FIELDS), np.int32)
     count = np.zeros(POOL_CHUNKS, np.int64)
     t = time.time()
-    drills.sample_pool(s.game, flat.n_players, flat.tree_arrays(), s.val, avg, s.ctab, POOL_CHUNKS, per,
-                       77_000_000 + seed * 1_000, rec, count)
+    drills.sample_pool(s.game, n, flat.tree_arrays(), s.val, avg, s.ctab, POOL_CHUNKS, per, deal_seed, rec, count)
     assert (count <= rec.shape[1]).all(), "postflop decisions overflowed their room"
     rec = np.concatenate([rec[c, :count[c]] for c in range(POOL_CHUNKS)])
     seen = np.bincount(rec[:, 0], minlength=len(flat.node_nact)) if len(rec) else np.zeros(len(flat.node_nact), int)
-    keep, kept = drills.choose(rec[:, 0], pool_target, rng)
-    rec = rec[keep]
-    floor_only = sum(1 for nd, k in kept.items() if k > pool_target * seen[nd] / max(seen.sum(), 1) + 0.5)
-    log(f"{per * POOL_CHUNKS:,} deals, {int(seen.sum()):,} postflop decisions at {len(kept):,} spots in "
-        f"{time.time() - t:.0f}s; kept {len(rec):,} drills ({floor_only:,} spots raised to one drill)")
-    # 2. which columns to record
+    who = rec[:, 11].astype(np.int64) * n + flat.node_player[rec[:, 0]]
+    _, first = np.unique(who, return_index=True)          # each seat's first postflop decision of each deal
+    starts = rec[first]
+    keep, kept = drills.choose(starts[:, 0], hands, rng)
+    starts = starts[keep]
+    floor_only = sum(1 for nd, k in kept.items() if k > hands * np.mean(starts[:, 0] == nd) + 0.5)
+    log(f"{per * POOL_CHUNKS:,} deals, {int(seen.sum()):,} postflop decisions at {int((seen > 0).sum()):,} spots, "
+        f"{len(first):,} hands in {time.time() - t:.0f}s; kept {len(starts):,} hands from {len(kept):,} first spots")
+    # 2. each kept hand played on for every answer
+    t = time.time()
+    is_fold = np.array([l == "fold" for l in flat.labels], np.bool_)
+    H = len(starts)
+    rec = np.zeros((H, HAND_ROOM, drills.HAND_FIELDS), np.int32)
+    res = np.zeros((H, HAND_ROOM), np.float32)
+    dealt = np.zeros((H, 4 * n + 5), np.int8)
+    hcount, over = np.zeros(H, np.int64), np.zeros(H, np.int8)
+    drills.expand_hands(s.game, n, flat.tree_arrays(), s.val, avg, s.ctab, starts[:, 11].astype(np.int64),
+                        starts[:, 0].astype(np.int64), is_fold, deal_seed, 88_000_000 + seed * 10_000_000,
+                        rec, res, dealt, hcount, over)
+    offset = np.concatenate([[0], np.cumsum(hcount)[:-1]])
+    r_hand = np.repeat(np.arange(H), hcount)
+    local = np.arange(int(hcount.sum())) - offset[r_hand]
+    rec, res = rec[r_hand, local], res[r_hand, local]
+    parent = np.where(rec[:, 0] >= 0, offset[r_hand] + rec[:, 0], -1)
+    main = np.zeros(len(rec), np.bool_)
+    for r in range(len(rec)):                              # on the hand as the solution plays it
+        p = parent[r]
+        main[r] = p < 0 or (main[p] and rec[p, 5] == rec[r, 1])
+    dec = rec[:, 4] == 0
+    log(f"{len(rec):,} records in {time.time() - t:.0f}s: {int(dec.sum()):,} decisions ({int((dec & main).sum()):,} "
+        f"as the solution plays), {int((~dec).sum()):,} ends; {int(over.sum())} hands ran out of room")
+    # which columns to record
     slot = np.full(flat.n_node_cells, -1, np.int32)
     slot_node, slot_col = [], []
     for sp in listing:
@@ -192,7 +221,7 @@ def build_full(s, avg, out, deals_per_seat, *, name, listing, seats, blinds, sta
         slot_node += [sp.node] * w
         slot_col += list(range(w))
     n_pre = len(slot_node)
-    cells = flat.node_cbase[rec[:, 0]] + rec[:, 1]
+    cells = flat.node_cbase[rec[dec, 2]] + rec[dec, 3]
     post_cells, item_slot = np.unique(cells, return_inverse=True)
     item_slot = item_slot.reshape(-1)
     node_of_cell = np.searchsorted(flat.node_cbase, post_cells, side="right") - 1
@@ -226,11 +255,23 @@ def build_full(s, avg, out, deals_per_seat, *, name, listing, seats, blinds, sta
             j = next(j for j in range(flat.node_nact[open_node])
                      if flat.labels[flat.node_first[open_node] + j].startswith("raise"))
             arrays[f"reach{i}"] = np.ascontiguousarray(flat.block(avg, open_node)[j]).astype(np.float32)
-    # 5. the postflop drills
+    # 5. the hands' decisions and ends
     paths = drills.node_paths(flat)
-    post_nodes = np.unique(rec[:, 0]) if len(rec) else np.zeros(0, np.int64)
+    post_nodes = np.unique(rec[dec, 2])
     spot_of_node = {int(nd): k for k, nd in enumerate(post_nodes)}
-    item_spot = np.array([spot_of_node[int(nd)] for nd in rec[:, 0]], np.int32)
+    ends, end_of = [], {}
+    rec_spot = np.full(len(rec), -1, np.int32)
+    rec_slot = np.full(len(rec), -1, np.int32)
+    rec_slot[dec] = item_slot
+    for r in range(len(rec)):
+        if dec[r]:
+            rec_spot[r] = spot_of_node[int(rec[r, 2])]
+        else:
+            key = (int(rec[r, 2]), int(rec[r, 3]))
+            if key not in end_of:
+                end_of[key] = len(ends)
+                ends.append(drills.end_spot(flat, seats, blinds, stack, *key, paths))
+            rec_spot[r] = end_of[key]
     width = int(nact[n_pre:].max(initial=1))
     P = len(slot_node) - n_pre
     pf = np.zeros((P, width), np.float32)
@@ -240,34 +281,38 @@ def build_full(s, avg, out, deals_per_seat, *, name, listing, seats, blinds, sta
         pf[k, :nact[r]] = flat.block(avg, slot_node[r])[:, slot_col[r]]
         pe[k, :nact[r]] = ev_of(r)
     post_spots = []
-    items_per_spot = np.bincount(item_spot, minlength=len(post_nodes))
-    slot_uses = np.bincount(item_slot, minlength=P).astype(np.float64)        # drills on each column
+    main_at = np.bincount(rec_spot[dec & main], minlength=len(post_nodes))
+    slot_uses = np.bincount(item_slot, minlength=P).astype(np.float64)        # decisions on each column
     slot_spot = np.searchsorted(post_nodes, slot_node[n_pre:])
     by_spot = np.split(np.argsort(slot_spot, kind="stable"), np.cumsum(np.bincount(slot_spot, minlength=len(post_nodes)))[:-1])
     for k, nd in enumerate(post_nodes):
         info = drills.postflop_spot(flat, seats, blinds, stack, int(nd), paths)
         mine, uses = n_pre + by_spot[k], slot_uses[by_spot[k]]
-        info.update(seen=int(seen[nd]), drills=int(items_per_spot[k]),
+        info.update(seen=int(seen[nd]), drills=int(main_at[k]),
                     ev_se=_spot_noise(mine, halves, qoff, int(flat.node_nact[nd]), uses))
         info["caution"] = post_caution(info) if post_caution else ""
         post_spots.append(info)
     meta = dict(
-        version=solver.VERSION, format=2, stack_bb=stack, seats=list(seats),
+        version=solver.VERSION, format=3, stack_bb=stack, seats=list(seats),
         solution=dict(name=name, flop_value="v0.1 (pots outside the kept lines only)", postflop=True),
         solution_deals=s.iterations, deals_per_seat=deals_per_seat, pool_deals=per * POOL_CHUNKS,
-        postflop_decisions=int(seen.sum()), pool_target=pool_target, built=time.strftime("%Y-%m-%d %H:%M"),
+        postflop_decisions=int(seen.sum()), hands=H, hands_out_of_room=int(over.sum()), built=time.strftime("%Y-%m-%d %H:%M"),
         spots=[dict(id=sp.id, group=sp.group, hero=sp.hero, title=sp.title, history=sp.history,
                     pot=sp.pot, to_call=sp.to_call, actions=list(sp.actions), ev_se=se, caution=sp.caution,
                     table=drills.table_at(flat, seats, blinds, stack, sp.path))
                for sp, se in zip(listing, spot_se)],
-        post_spots=post_spots,
+        post_spots=post_spots, post_ends=ends,
         tags=[describe([int(c) for c in rep]) for rep in reps] if reps is not None else [],
         **(extra_meta or {}))
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out, meta=json.dumps(meta),
                         weights=(weights if weights is not None else np.ones(flat.node_width[0])).astype(np.float64),
                         reps=(reps if reps is not None else np.zeros((flat.node_width[0], 4))).astype(np.int8),
-                        post_cards=rec[:, 2:].astype(np.int8), post_col=rec[:, 1].astype(np.int32), post_spot=item_spot, post_slot=item_slot.astype(np.int32),
+                        hand_cards=dealt, post_hand=r_hand.astype(np.int32), post_parent=parent.astype(np.int32),
+                        post_via=rec[:, 1].astype(np.int8), post_kind=rec[:, 4].astype(np.int8), post_main=main,
+                        post_spot=rec_spot, post_slot=rec_slot, post_col=np.where(dec, rec[:, 3], -1).astype(np.int32),
+                        post_result=np.where(dec, np.nan, res).astype(np.float32), post_winners=rec[:, 7].astype(np.int16),
                         post_freq=pf, post_ev=pe, post_n=np.round(n_eff[n_pre:]).astype(np.int32), **arrays)
-    log(f"wrote {out}: {len(listing)} preflop spots, {len(post_spots):,} postflop spots, {len(rec):,} drills")
+    log(f"wrote {out}: {len(listing)} preflop spots, {len(post_spots):,} postflop spots, {len(ends):,} ends, "
+        f"{H:,} hands, {int(dec.sum()):,} decisions")
     return meta

@@ -1,7 +1,7 @@
 """M7: write the trainer's file from Postflop Baseline v1 (reports/trainer_export_plan.md).
 
     .venv/bin/python tools/m7_export.py                       # the full export: 100M deals per seat, about 2 h
-    .venv/bin/python tools/m7_export.py --deals 2000000 --pool-deals 200000 --pool-target 20000 \
+    .venv/bin/python tools/m7_export.py --deals 2000000 --pool-deals 200000 --hands 4000 \
         --out data/trainer-postflop-dry.npz                   # a short dry run, a few minutes
 
 Run it under the memory cap (the solution's average in float32, the hand-group tables and the column map
@@ -72,7 +72,7 @@ def main():
     ap.add_argument("--out", default="data/trainer-postflop-v1.npz")
     ap.add_argument("--deals", type=int, default=100_000_000, help="deals per seat in the value pass")
     ap.add_argument("--pool-deals", type=int, default=2_000_000)
-    ap.add_argument("--pool-target", type=int, default=300_000)
+    ap.add_argument("--hands", type=int, default=40_000, help="whole hands kept, flop to showdown")
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
     t0 = time.time()
@@ -93,7 +93,7 @@ def main():
     listing = [sp.__class__(**{**sp.__dict__, "caution": pre_caution(sp.id, sp.group, sp.hero, n)})
                for sp in spots(s.flat, cfg.seats, cfg.small_blind, cfg.big_blind)]
     export.build_full(s, avg, args.out, args.deals, name=NAME, listing=listing, seats=seats, blinds=blinds,
-                      stack=float(cfg.stack_bb), pool_deals=args.pool_deals, pool_target=args.pool_target,
+                      stack=float(cfg.stack_bb), pool_deals=args.pool_deals, hands=args.hands,
                       seed=args.seed, post_caution=lambda info: post_caution(info, n - 1), log=log,
                       extra_meta=dict(source=str(folder), solve_settings=meta.get("settings", {})))
     log(f"done; peak memory {m5.peak_gb():.1f} GB")

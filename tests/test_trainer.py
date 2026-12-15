@@ -1,5 +1,6 @@
 """Spots, hand descriptions, judging and the history database (no solution files needed)."""
 import json
+import random
 import sqlite3
 from collections import Counter
 from pathlib import Path
@@ -12,7 +13,8 @@ from plo.cards import parse
 from plo.flat import flatten
 from plo.handtype import describe
 from plo.spots import spots
-from plo.trainer import History, Solution, Trainer, leak_lines
+from plo.trainer import STREETS, History, Solution, Trainer, leak_lines
+from test_drills import exported, game      # noqa: F401  (fixtures: a small full game and its export)
 from plo.tree import build
 
 
@@ -185,3 +187,37 @@ def test_preflop_only_files_and_old_histories_still_work(tmp_path):
     assert not t.stats()["postflop"] and t.deal("flop")["spot"] == "open:UTG"       # no drills: preflop instead
     t.answer("open:UTG", 0, 2, ["As", "Ks", "Qd", "Jd"], 0.05)
     assert t.history.totals(30)["hands"] == 2
+
+
+def test_a_hand_plays_on_street_by_street_to_its_end(exported, tmp_path):
+    _, meta, path = exported
+    t = Trainer(path, tmp_path / "h.sqlite")
+    assert t.sol.hands
+    rng = random.Random(5)
+    seen = set()
+    for _ in range(60):
+        d = t.deal("postflop")
+        assert d["kind"] == "decision" and d["street"] == "flop" and d["hands"]
+        cards, steps = d["cards"], 0
+        while d["kind"] == "decision":
+            labels = t.sol.post[t.sol.post_index[d["spot"]]]["actions"]
+            choice = rng.randrange(len(labels))
+            v = t.answer(d["spot"], d["cls"], choice, d["cards"], 0.05, d["board"], d["suits"])
+            nxt = v["next"]
+            if labels[choice] == "fold":
+                assert nxt["kind"] == "fold" and nxt["result"] < 0
+            if nxt["kind"] == "decision":                   # same cards, the board only grows
+                assert nxt["cards"] == cards and nxt["board"][:len(d["board"])] == d["board"]
+                assert STREETS.index(nxt["street"]) >= STREETS.index(d["street"]) and nxt["suits"] == d["suits"]
+            d, steps = nxt, steps + 1
+        seen.add(d["kind"])
+        if d["kind"] == "end":
+            seen.add(("showdown", d["title"] == "Showdown"))
+            assert d["cards"] == cards and ("You" in d["text"]) and d["text"].endswith(".")
+            assert set(map(int, d["shown"])) == ({p for p in range(3) if d["table"][p]["out"] is False} - {d["hero"]}
+                                                 if d["title"] == "Showdown" else set())
+        if steps > 1:
+            seen.add("played on")
+    assert {"end", "fold", "played on", ("showdown", True), ("showdown", False)} <= seen
+    assert t.history.totals(30)["hands"] > 60                   # every decision of a hand is judged and kept
+    assert len(t.sol.items["turn"]) and all(t.sol.post_main[t.sol.items["river"]])

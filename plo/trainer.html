@@ -87,6 +87,11 @@
   .card .r { font-size:31px; } .card .s { font-size:27px; margin-top:2px; }
   .card.red { color:var(--card-red); }
   .card.big { width:70px; height:98px; } .card.big .r { font-size:44px; } .card.big .s { font-size:38px; }
+  .card.small { width:30px; height:42px; border-radius:4px; padding-top:2px; border-width:1.5px; }
+  .card.small .r { font-size:18px; } .card.small .s { font-size:15px; margin-top:0; }
+  .shown { display:flex; gap:2px; margin-bottom:-6px; position:relative; z-index:0; }
+  .seat.won .plate { border-color:var(--gold); border-width:2.5px; box-shadow:0 0 14px rgba(212,175,55,.55); }
+  .seat.won .said { color:var(--gold-soft); font-weight:700; }
 
   .me { position:absolute; left:50%; bottom:2.5%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; }
   .me .hand { display:flex; gap:5px; }
@@ -97,6 +102,15 @@
   .bottom { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.25fr); gap:12px; margin-top:8px; align-items:start; }
   .messages { background:rgba(1,18,10,.92); border:1.5px solid rgba(212,175,55,.35); border-radius:14px; padding:9px 14px; font-size:15px; }
   .messages .line { margin:1px 0; } .messages .line b { color:var(--gold-soft); font-weight:600; }
+  .messages .new { color:var(--gold-soft); font-weight:700; }
+  .messages .bcards { color:var(--ink); font-weight:700; }
+  .messages .bcards .red { color:#ff8f86; }
+  .outcome { flex:1 1 100%; background:rgba(1,18,10,.92); border:2px solid var(--gold); border-radius:14px; padding:12px 16px; }
+  .outcome .head { font-weight:800; font-size:19px; color:var(--gold-soft); margin-bottom:4px; }
+  .choices .outcome button.next { flex:none; min-height:0; font-size:17px; padding:11px 30px;
+                                  background:linear-gradient(#e2c04c, var(--gold)); color:var(--ink-dark); border-color:var(--gold-soft); }
+  .playon { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .next.quiet { background:linear-gradient(#123a25, var(--plate)); color:var(--ink); border-color:rgba(212,175,55,.55); }
   .messages .note { color:var(--muted); font-size:12px; margin-top:6px; }
   .messages .caution { color:var(--warn); font-size:12px; margin-top:4px; }
   .choices { display:flex; flex-wrap:wrap; gap:8px; }
@@ -135,6 +149,7 @@
     .dealer { width:17px; height:17px; font-size:10px; }
     .card { width:36px; height:52px; } .card .r { font-size:22px; } .card .s { font-size:19px; }
     .card.big { width:58px; height:82px; } .card.big .r { font-size:36px; } .card.big .s { font-size:31px; }
+    .card.small { width:19px; height:27px; } .card.small .r { font-size:12px; } .card.small .s { font-size:10px; }
     .middle .what { font-size:15px; } .middle .pot { font-size:16px; } .middle .street { font-size:13px; }
     .chips3 .chip { width:20px; height:20px; }
     .me .plate { min-width:170px; font-size:15px; } .me .plate .who { font-size:15px; }
@@ -185,7 +200,7 @@ const SYMBOL = {c:'♣', d:'♦', h:'♥', s:'♠'};
 const STREET_WORD = {preflop:'Before the flop', flop:'The flop', turn:'The turn', river:'The river'};
 const fmt = x => x.toFixed(2);
 const num = x => +(+x).toFixed(2);
-const cardHTML = (c, big) => `<div class="card${big ? ' big' : ''}${'dh'.includes(c[1]) ? ' red' : ''}">` +
+const cardHTML = (c, size) => `<div class="card${size ? ' ' + (size === true ? 'big' : size) : ''}${'dh'.includes(c[1]) ? ' red' : ''}">` +
   `<span class="r">${c[0] === 'T' ? '10' : c[0]}</span><span class="s">${SYMBOL[c[1]]}</span></div>`;
 
 // Where each seat sits, counted clockwise from you (you are always at the bottom): [x %, y %] of the table box.
@@ -203,18 +218,23 @@ function drawTable() {
   const where = SPOTS[$('table').classList.contains('tall') ? 'tall' : 'wide'];
   const btn = rows.findIndex(r => r.seat === 'BTN');
   let html = '';
+  const shown = t.shown || {}, won = t.winners || [];
   rows.forEach((r, s) => {
     const rel = (s - hero + n) % n;
-    const cls = 'seat' + (r.out ? ' out' : '') + (r.left <= 0 && !r.out ? ' allin' : '');
+    const wins = won.includes(s);
+    const cls = 'seat' + (r.out ? ' out' : '') + (r.left <= 0 && !r.out ? ' allin' : '') + (wins ? ' won' : '');
     if (rel !== 0) {
       const [x, y] = where.seat[rel];
+      const cards = shown[s] ? `<div class="shown">${shown[s].map(c => cardHTML(c, 'small')).join('')}</div>`
+                             : `<div class="backs">${'<div class="back">♠</div>'.repeat(4)}</div>`;
+      const said = wins ? (won.length > 1 ? 'Splits the pot' : 'Wins the pot') : (r.said || '&nbsp;');
       html += `<div class="${cls}" style="left:${x}%;top:${y}%">
-        <div class="backs">${'<div class="back">♠</div>'.repeat(4)}</div>
+        ${cards}
         <div class="plate"><div class="who">${r.seat}${s === btn ? '<span class="dealer">D</span>' : ''}</div>
           <div class="chips">${r.left <= 0 && !r.out ? 'All-in' : num(r.left) + ' bb'}</div>
-          <div class="said">${r.said || '&nbsp;'}</div></div></div>`;
+          <div class="said">${said}</div></div></div>`;
     }
-    if (r.front > 0) {
+    if (r.front > 0 && t.kind !== 'end') {          // at the end of a hand everything is in the pot
       const [x, y] = where.front[rel];
       html += `<div class="front" style="left:${x}%;top:${y}%"><span class="chip"></span>${num(r.front)}</div>`;
     }
@@ -223,21 +243,46 @@ function drawTable() {
 
   const me = rows[hero] || {seat: '', left: t.stack};
   const playing = rows.filter(r => !r.out).length;
-  const facing = t.to_call > 0 ? `${num(t.to_call)} to call.` : 'Nothing to call.';
+  const facing = t.kind === 'end' ? '' : t.to_call > 0 ? `${num(t.to_call)} to call.` : 'Nothing to call.';
   $('middle').innerHTML =
     `<div class="what">${t.title}</div>
      ${t.board.length ? `<div class="board">${t.board.map(c => cardHTML(c)).join('')}</div>` : ''}
      <div class="chips3"><span class="chip red"></span><span class="chip black"></span><span class="chip blue"></span></div>
-     <div class="pot">Pot ${num(t.pot)}. ${facing}</div>
+     <div class="pot">Pot ${num(t.pot)}.${facing ? ' ' + facing : ''}</div>
      <div class="street">${STREET_WORD[t.street] || ''}. Pot limit, ${t.stack} bb stacks${t.board.length ? ', ' + playing + ' players' : ''}.</div>`;
   $('me').innerHTML =
     `<div class="hand">${t.cards.map(c => cardHTML(c, true)).join('')}</div>
      <div class="plate"><div class="who">You (${me.seat})${hero === btn ? '<span class="dealer">D</span>' : ''}</div>
-       <div>${num(me.left)} bb behind. Your turn</div></div>`;
+       <div>${num(me.left)} bb behind. ${t.kind === 'end' ? (won.includes(hero) ? (won.length > 1 ? 'You split the pot' : 'You win the pot') : 'You lose') : 'Your turn'}</div></div>`;
 }
+
+const SHORT = c => `<span class="${'dh'.includes(c[1]) ? 'red' : ''}">${c[0] === 'T' ? '10' : c[0]}${SYMBOL[c[1]]}</span>`;
+const CARDS_AT = {flop: [0, 3], turn: [3, 4], river: [4, 5]};
 
 function drawMessages() {
   const t = current;
+  if (t.lines) {                                   // a postflop hand: street by street, new moves picked out
+    let k = 0;
+    const from = t.newFrom ?? Infinity;
+    const out = [`<div class="line"><b>Preflop:</b> ${t.preflop}.</div>`];
+    const streets = t.lines.map(l => l.street);
+    if (!streets.includes(t.street) && t.street !== 'preflop' && t.kind !== 'end') streets.push(t.street);
+    for (const st of streets) {
+      const l = t.lines.find(x => x.street === st) || {acts: []};
+      const [a, b] = CARDS_AT[st];
+      const cards = t.board.length >= b ? ` <span class="bcards">${t.board.slice(a, b).map(SHORT).join(' ')}</span>` : '';
+      const acts = l.acts.map(x => k++ >= from ? `<span class="new">${x}</span>` : x);
+      out.push(`<div class="line"><b>${st[0].toUpperCase() + st.slice(1)}${cards}${acts.length ? ':' : ''}</b> ${acts.length ? acts.join(', ') + '.' : ''}</div>`);
+    }
+    if (t.kind === 'end' && t.board.length === 5 && !streets.includes('river')) {
+      if (!streets.includes('turn')) out.push(`<div class="line"><b>Turn <span class="bcards">${SHORT(t.board[3])}</span></b></div>`);
+      out.push(`<div class="line"><b>River <span class="bcards">${SHORT(t.board[4])}</span></b></div>`);
+    }
+    $('messages').innerHTML = out.join('') +
+      (t.note ? `<div class="note">${t.note}.</div>` : '') +
+      (t.caution ? `<div class="caution">Least trusted spot: ${t.caution}.</div>` : '');
+    return;
+  }
   const lines = t.history.split(/\. (?=(?:Flop|Turn|River):)/).map(l => {
     const m = l.match(/^(Preflop|Flop|Turn|River): (.*)$/);
     return m ? `<div class="line"><b>${m[1]}:</b> ${m[2]}.</div>` : `<div class="line"><b>Preflop:</b> ${l}.</div>`;
@@ -262,11 +307,39 @@ function drawChoices() {
 
 async function getJSON(url, options) { const r = await fetch(url, options); return r.json(); }
 
+let following = null;                              // what happens next in this hand, once answered
+
 async function deal() {
   const q = 'group=' + $('group').value + '&focus=' + ($('focus').checked ? 1 : 0);
-  current = await getJSON('/deal?' + q); answered = false;
+  current = await getJSON('/deal?' + q); answered = false; following = null;
   $('feedback').hidden = true;
   drawTable(); drawMessages(); drawChoices();
+}
+
+const acts = t => (t.lines || []).reduce((k, l) => k + l.acts.length, 0);
+
+function playOn() {
+  const next = following, before = acts(current);
+  if (!next || !['decision', 'end'].includes(next.kind)) return deal();
+  next.newFrom = before;                           // everything said since your last decision
+  current = next; following = null; answered = next.kind === 'end';
+  $('feedback').hidden = true;
+  drawTable(); drawMessages();
+  if (next.kind === 'decision') return drawChoices();
+  $('choices').innerHTML = `<div class="outcome"><div class="head">${next.title}</div><div>${next.text}</div>
+    <button class="next" id="next">Next hand <kbd>Enter</kbd></button></div>`;
+  $('next').onclick = deal; $('next').focus();
+}
+
+function nextButtons(v) {
+  const n = v.next;
+  if (!n) return `<button class="next" id="next">Next hand <kbd>Enter</kbd></button>`;
+  if (n.kind === 'decision' || n.kind === 'end') {
+    const what = n.kind === 'end' ? 'See how the hand ends' : n.street === current.street ? 'Play on' : `Play on: the ${n.street}`;
+    return `<div class="playon"><button class="next" id="next">${what} ▸ <kbd>Enter</kbd></button>
+      <button class="next quiet" id="fresh">New hand</button></div>`;
+  }
+  return `<div class="sub" style="margin-top:8px">${n.text}</div><button class="next" id="next">Next hand <kbd>Enter</kbd></button>`;
 }
 
 async function answer(i) {
@@ -275,7 +348,8 @@ async function answer(i) {
   buttons.forEach(b => b.disabled = true);
   const v = await getJSON('/answer', {method: 'POST', body: JSON.stringify({
     spot: current.spot, cls: current.cls, choice: i, cards: current.cards, board: current.board,
-    allowance: +$('allow').value})});
+    suits: current.suits, allowance: +$('allow').value})});
+  following = v.next || null;
   buttons.forEach((b, j) => {                       // the solution's mix, on the buttons themselves
     const a = v.actions[j];
     b.insertAdjacentHTML('beforeend', `<span class="freq">plays ${(a.freq * 100).toFixed(0)}%${a.ev === null ? '' : ' · ' + (a.ev >= 0 ? '+' : '') + fmt(a.ev) + ' bb'}</span>` +
@@ -293,8 +367,10 @@ async function answer(i) {
      <table class="mix"><tr><th>Action</th><th class="n">Solution plays</th><th class="n">EV (bb)</th></tr>${rows}</table>
      <div class="sub">${v.why}</div>
      <div class="sub">"Solution plays" is approximated game theory. EV is estimated EV, good to about ±${v.ev_se === null ? '?' : fmt(v.ev_se)} bb for this spot (statistical confidence).${v.caution ? ' Least trusted spot: ' + v.caution + '.' : ''}</div>
-     <button class="next" id="next">Next hand <kbd>Enter</kbd></button>`;
-  $('next').onclick = deal; $('next').focus();
+     ${nextButtons(v)}`;
+  $('next').onclick = following && ['decision', 'end'].includes(following.kind) ? playOn : deal;
+  if ($('fresh')) $('fresh').onclick = deal;
+  $('next').focus();
   loadStats();
 }
 
@@ -316,7 +392,7 @@ $('allow').oninput = () => $('allowShow').textContent = (+$('allow').value).toFi
 $('group').onchange = $('focus').onchange = deal;
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
-  if (e.key === 'Enter' && answered) { e.preventDefault(); deal(); }
+  if (e.key === 'Enter' && answered) { e.preventDefault(); following ? playOn() : deal(); }
   else if (!answered && current && /^[1-9]$/.test(e.key) && +e.key <= current.choices.length) answer(+e.key - 1);
 });
 layout();

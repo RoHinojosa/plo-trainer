@@ -127,35 +127,43 @@ def test_drills_are_kept_in_proportion_with_one_at_least_per_spot():
     assert len(keep) == len(nodes)
 
 
-def test_the_full_export_writes_spots_and_drills_that_match_the_tables(game, tmp_path):
+@pytest.fixture(scope="module")
+def exported(game, tmp_path_factory):
     s, avg = game
     flat = s.flat
     root = Spot("open:BTN", "open", 0, 0, (), "You are BTN", "everyone folds", 1.5, 1.0,
                 tuple(flat.labels[:flat.node_nact[0]]))
-    out = tmp_path / "t.npz"
-    meta = export.build_full(s, avg, out, 400_000, name="test", listing=[root], seats=SEATS, blinds=[0.0, 0.5, 1.0],
-                             stack=30.0, pool_deals=20_000, pool_target=2_000, log=lambda *a: None,
-                             post_caution=lambda info: "river" if info["street"] == "river" else "")
+    out = tmp_path_factory.mktemp("export") / "t.npz"
+    export.build_full(s, avg, out, 400_000, name="test", listing=[root], seats=SEATS, blinds=[0.0, 0.5, 1.0],
+                      stack=30.0, pool_deals=20_000, hands=300, log=lambda *a: None,
+                      post_caution=lambda info: "river" if info["street"] == "river" else "")
     z = np.load(out)
-    meta = json.loads(str(z["meta"]))
-    assert meta["format"] == 2 and len(meta["spots"]) == 1 and meta["post_spots"]
+    return z, json.loads(str(z["meta"])), out
+
+
+def test_the_full_export_writes_spots_and_decisions_that_match_the_tables(game, exported):
+    s, avg = game
+    flat = s.flat
+    z, meta, _ = exported
+    assert meta["format"] == 3 and len(meta["spots"]) == 1 and meta["post_spots"] and meta["post_ends"]
     assert z["freq0"].shape == (2, 5) and np.allclose(z["freq0"], flat.block(avg, 0))
-    cards, spot, sl = z["post_cards"], z["post_spot"], z["post_slot"]
-    assert 1_900 <= len(cards) <= 2_000 + len(meta["post_spots"]) and cards.shape[1] == 9
+    kind, spot, sl, col, hand = z["post_kind"], z["post_spot"], z["post_slot"], z["post_col"], z["post_hand"]
+    assert 250 <= meta["hands"] <= 300 + 20 and meta["hands_out_of_room"] == 0
     paths = drills.node_paths(flat)
-    for i in range(0, len(spot), 97):
+    for i in np.flatnonzero(kind == 0)[::7]:
         info = meta["post_spots"][spot[i]]
         node = flat.paths[tuple(info["id"][5:].split("/"))]
         hero = flat.node_player[node]
-        col = z["post_col"][i]
         if hero == 0:
-            assert col == cards[i][0]                      # Kuhn: the column is the seat's card
+            assert col[i] == z["hand_cards"][hand[i], 0]   # Kuhn: the column is the seat's card
         k = len(info["actions"])
-        assert np.allclose(z["post_freq"][sl[i], :k], flat.block(avg, node)[:, col])
+        assert np.allclose(z["post_freq"][sl[i], :k], flat.block(avg, node)[:, col[i]])
         assert info["hero"] == hero and info["id"] == "post:" + "/".join(paths[node])
         assert info["caution"] == ("river" if info["street"] == "river" else "")
         assert len(info["texts"]) == k
-    assert (z["post_n"] > 0).all()
+    on = (kind == 0) & z["post_main"]
+    assert (z["post_n"][sl[on]] > 0).all()     # on the solution's own line every spot has a value; off it, some
+                                               # come only after moves it never makes, and have none
     # the seat table: the chips everyone has put in add up to the pot, and the hero is still in the hand
     for info in meta["post_spots"] + meta["spots"]:
         table = info["table"]
@@ -163,3 +171,67 @@ def test_the_full_export_writes_spots_and_drills_that_match_the_tables(game, tmp
         assert sum(30.0 - r["left"] for r in table) == pytest.approx(info["pot"])
         assert not table[info["hero"]]["out"]
     assert [r["front"] for r in meta["spots"][0]["table"]] == [0.0, 0.5, 1.0]     # preflop: the blinds in front
+    for end in meta["post_ends"]:
+        assert sum(30.0 - r["left"] for r in end["table"]) == pytest.approx(end["pot"])
+        assert [not r["out"] for r in end["table"]] == end["live"]
+        assert end["showdown"] == (sum(end["live"]) > 1)
+
+
+def test_every_answer_is_followed_to_the_end_of_the_hand(game, exported):
+    s, _ = game
+    flat = s.flat
+    z, meta, _ = exported
+    kind, parent, via, hand = z["post_kind"], z["post_parent"], z["post_via"], z["post_hand"]
+    spot, main, result, winners = z["post_spot"], z["post_main"], z["post_result"], z["post_winners"]
+    children = {}
+    for r in range(len(kind)):
+        if parent[r] >= 0:
+            assert hand[parent[r]] == hand[r] and kind[parent[r]] == 0
+            assert (int(parent[r]), int(via[r])) not in children       # one way on per answer
+            children[(int(parent[r]), int(via[r]))] = r
+    roots = np.flatnonzero(parent < 0)
+    assert len(roots) == meta["hands"] and (kind[roots] == 0).all() and main[roots].all()
+    on_line = 0
+    for r in np.flatnonzero(kind == 0):
+        info = meta["post_spots"][spot[r]]
+        hero = info["hero"]
+        assert hero == meta["post_spots"][spot[roots[hand[r]]]]["hero"]   # the same seat all hand
+        for j, label in enumerate(info["actions"]):
+            assert ((int(r), j) in children) == (label != "fold")       # every answer but a fold goes on
+        on_line += main[r]
+    assert on_line > len(roots)                             # the solution's own line goes past the first decision
+    for r in np.flatnonzero(kind == 1):
+        end, hero = meta["post_ends"][spot[r]], meta["post_spots"][spot[roots[hand[r]]]]["hero"]
+        mine = 30.0 - end["table"][hero]["left"]
+        assert end["live"][hero]                            # the hero never folds: a fold is not followed
+        won = [p for p in range(3) if winners[r] >> p & 1]
+        assert won and all(end["live"][p] for p in won)
+        share = end["pot"] / len(won) if hero in won else 0.0
+        assert result[r] == pytest.approx(share - mine)
+        if end["showdown"]:                                 # Kuhn: the higher card wins
+            cards = z["hand_cards"][hand[r]]
+            live = [p for p in range(3) if end["live"][p]]
+            assert won == [max(live, key=lambda p: cards[p])]
+
+
+def test_a_kept_hand_is_dealt_again_exactly_as_it_was_sampled(game):
+    s, avg = game
+    flat = s.flat
+    chunks, per = 4, 500
+    rec = np.zeros((chunks, per * 24, drills.POOL_FIELDS), np.int32)
+    count = np.zeros(chunks, np.int64)
+    drills.sample_pool(s.game, 3, flat.tree_arrays(), s.val, avg, s.ctab, chunks, per, 1234, rec, count)
+    rec = np.concatenate([rec[c, :count[c]] for c in range(chunks)])[::5]
+    H, room = len(rec), 256
+    out = np.zeros((H, room, drills.HAND_FIELDS), np.int32)
+    res, dealt = np.zeros((H, room), np.float32), np.zeros((H, 17), np.int8)
+    cnt, over = np.zeros(H, np.int64), np.zeros(H, np.int8)
+    fold = np.array([l == "fold" for l in flat.labels])
+    drills.expand_hands(s.game, 3, flat.tree_arrays(), s.val, avg, s.ctab, rec[:, 11].astype(np.int64),
+                        rec[:, 0].astype(np.int64), fold, 1234, 99, out, res, dealt, cnt, over)
+    assert (cnt > 0).all() and not over.any()
+    assert (out[:, 0, 2] == rec[:, 0]).all() and (out[:, 0, 3] == rec[:, 1]).all()     # same spot, same column
+    seat = flat.node_player[rec[:, 0]]
+    for k in range(H):
+        assert (dealt[k, 4 * seat[k]:4 * seat[k] + 4] == rec[k, 2:6]).all()           # same cards
+        assert (dealt[k, 12:17] == rec[k, 6:11]).all()                                  # same board

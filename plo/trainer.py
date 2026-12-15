@@ -94,12 +94,31 @@ class Solution:
         self.reach = {i: z[f"reach{i}"] for i in range(len(self.spots)) if f"reach{i}" in z.files}
         self.post = self.meta.get("post_spots", [])
         self.post_index = {s["id"]: i for i, s in enumerate(self.post)}
+        self.hands = "hand_cards" in z.files                # whole hands (format 3): play on street by street
         if self.post:
-            self.post_cards, self.post_spot, self.post_slot = z["post_cards"], z["post_spot"], z["post_slot"]
+            self.post_spot, self.post_slot = z["post_spot"], z["post_slot"]
             self.post_freq, self.post_ev, self.post_n = z["post_freq"], z["post_ev"], z["post_n"]
-            street = np.array([STREETS.index(s["street"]) for s in self.post])[self.post_spot]
-            self.items = {st: np.flatnonzero(street == k) for k, st in enumerate(STREETS)}
-            self.items["postflop"] = np.arange(len(self.post_spot))
+            street = np.array([STREETS.index(s["street"]) for s in self.post])
+            if self.hands:
+                self.hand_cards, self.post_hand = z["hand_cards"], z["post_hand"]
+                self.post_kind, self.post_main = z["post_kind"], z["post_main"]
+                self.post_result, self.post_winners = z["post_result"], z["post_winners"]
+                self.ends = self.meta["post_ends"]
+                parent, via = z["post_parent"].astype(np.int64), z["post_via"].astype(np.int64)
+                has = np.flatnonzero(parent >= 0)
+                keys = parent[has] * 64 + via[has]
+                order = np.argsort(keys)
+                self.child_keys, self.child_rec = keys[order], has[order]
+                dec = self.post_kind == 0
+                st = np.where(dec, street[np.where(dec, self.post_spot, 0)], -1)
+                # a street's drills: decisions on the hand as the solution plays it, as they come up in play
+                self.items = {name_: np.flatnonzero(dec & self.post_main & (st == k)) for k, name_ in enumerate(STREETS)}
+                self.items["postflop"] = np.flatnonzero(parent < 0)       # all streets: a hand from its start
+            else:
+                self.post_cards = z["post_cards"]
+                street = street[self.post_spot]
+                self.items = {st: np.flatnonzero(street == k) for k, st in enumerate(STREETS)}
+                self.items["postflop"] = np.arange(len(self.post_spot))
 
     def note(self):
         """Where the figures come from and what kind of figures they are (the owner's four labels)."""
@@ -124,6 +143,13 @@ class Solution:
         return verdict(self.freq[i][:, cls], self.ev[i][:, cls].astype(float), int(self.n[i][cls]),
                        [nice(l) for l in sp["actions"]], choice, allowance, self.meta["tags"][cls], sp["ev_se"],
                        sp["caution"])
+
+    def child(self, item, choice):
+        """The record the hand goes on to when action `choice` is taken at decision `item` (None if it was
+        not kept: a fold, or a hand that ran out of room)."""
+        key = int(item) * 64 + int(choice)
+        i = int(np.searchsorted(self.child_keys, key))
+        return int(self.child_rec[i]) if i < len(self.child_keys) and self.child_keys[i] == key else None
 
     def judge_post(self, item, choice, allowance):
         """Verdict for answering action number `choice` on postflop drill `item`."""
@@ -252,25 +278,80 @@ class Trainer:
         if focus and self.rng.random() < 0.3:                # a drill answered wrong before, at the same spot
             here = self.sol.post_index[sp["id"]]           # drill numbers from another export may not match
             missed = [m for m in self.history.misses(self.stack, sp["id"])
-                      if 0 <= m < len(self.sol.post_spot) and self.sol.post_spot[m] == here]
+                      if 0 <= m < len(self.sol.post_spot) and self.sol.post_spot[m] == here
+                      and (not self.sol.hands or self.sol.post_kind[m] == 0)]
             if missed:
                 item = self.rng.choice(missed)
-        raw = self.sol.post_cards[item]
-        suits = self.rng.sample(range(4), 4)                 # hand and board get the same new suit letters
+        return self.post_view(item, self.rng.sample(range(4), 4))
+
+    def post_view(self, item, suits):
+        """Postflop decision `item` as the page shows it; `suits`: the new suit letters for the hand and
+        board (kept for the whole hand)."""
+        sol = self.sol
+        sp = sol.post[int(sol.post_spot[item])]
         swap = lambda c: (int(c) >> 2) * 4 + suits[int(c) & 3]          # noqa: E731
+        if sol.hands:
+            dealt, hero = sol.hand_cards[sol.post_hand[item]], sp["hero"]
+            raw = np.concatenate([dealt[4 * hero:4 * hero + 4], dealt[-5:]])
+        else:
+            raw = sol.post_cards[item]
         hand = sorted((swap(c) for c in raw[:4]), reverse=True)
         board = [swap(c) for c in raw[4:4 + BOARD_CARDS[sp["street"]]]]
         board = sorted(board[:3], reverse=True) + board[3:]
-        return dict(spot=sp["id"], title=sp["title"], history=sp["history"], pot=sp["pot"],
-                    to_call=sp["to_call"], stack=self.stack, behind=sp["behind"], group=sp["street"], cls=item,
+        return dict(kind="decision", spot=sp["id"], title=sp["title"], history=sp["history"], pot=sp["pot"],
+                    to_call=sp["to_call"], stack=self.stack, behind=sp["behind"], group=sp["street"], cls=int(item),
                     caution=sp["caution"], cards=[name(c) for c in hand], board=[name(c) for c in board],
                     note=GROUPED, street=sp["street"], hero=sp["hero"], table=sp.get("table"),
+                    preflop=sp.get("preflop"), lines=sp.get("lines"), suits=list(suits), hands=sol.hands,
                     choices=[dict(index=j, text=t) for j, t in enumerate(sp["texts"])])
 
-    def answer(self, spot, cls, choice, cards, allowance, board=()):
+    def play_on(self, item, choice, suits):
+        """What happens after answer `choice` at decision `item`: the hero's next decision, or how the hand
+        ends. The others play as the solution plays their own cards, as dealt when the file was made."""
+        sol = self.sol
+        sp = sol.post[int(sol.post_spot[item])]
+        hero, seats = sp["hero"], self.sol.meta["seats"]
+        if sp["actions"][choice] == "fold":
+            put = round(self.stack - sp["behind"], 2)
+            return dict(kind="fold", text=f"You fold and lose the {put:g} bb you put in.", result=-put)
+        nxt = sol.child(item, choice)
+        if nxt is None:
+            return dict(kind="missing", text="This hand was not saved past here.")
+        if sol.post_kind[nxt] == 0:
+            return self.post_view(nxt, suits)
+        end = sol.ends[int(sol.post_spot[nxt])]
+        dealt = sol.hand_cards[sol.post_hand[nxt]]
+        swap = lambda c: (int(c) >> 2) * 4 + suits[int(c) & 3]          # noqa: E731
+        hand = sorted((swap(c) for c in dealt[4 * hero:4 * hero + 4]), reverse=True)
+        board = [swap(c) for c in dealt[-5:][:5 if end["showdown"] else BOARD_CARDS[end["street"]]]]
+        board = sorted(board[:3], reverse=True) + board[3:]
+        won = [p for p in range(len(seats)) if int(sol.post_winners[nxt]) >> p & 1]
+        result = float(sol.post_result[nxt])
+        shown = {p: [name(c) for c in sorted((swap(c) for c in dealt[4 * p:4 * p + 4]), reverse=True)]
+                 for p in range(len(seats)) if end["showdown"] and end["live"][p] and p != hero}
+        pot = end["pot"]
+        if hero in won and len(won) == 1:
+            text = f"You win the {pot:g} bb pot" + ("" if end["showdown"] else ": everyone else folds")
+        elif hero in won:
+            text = f"You split the {pot:g} bb pot with {' and '.join(seats[p] for p in won if p != hero)}"
+        else:
+            text = f"{' and '.join(seats[p] for p in won)} {'wins' if len(won) == 1 else 'split'} the {pot:g} bb pot"
+        text += (f". You are up {result:.2f} bb on the hand." if result > 0.005 else
+                 f". You lose {-result:.2f} bb on the hand." if result < -0.005 else ". You get back what you put in.")
+        if end["showdown"] and end["street"] != "river":
+            text = "All-in: the rest of the board is dealt. " + text
+        return dict(kind="end", title="Showdown" if end["showdown"] else "The hand is over", history=end["history"],
+                    preflop=end["preflop"], lines=end["lines"], table=end["table"], pot=pot, to_call=0,
+                    stack=self.stack, street="river" if end["showdown"] else end["street"], hero=hero,
+                    cards=[name(c) for c in hand], board=[name(c) for c in board], shown=shown,
+                    winners=won, result=result, text=text)
+
+    def answer(self, spot, cls, choice, cards, allowance, board=(), suits=None):
         name_ = self.sol.meta.get("solution", {}).get("name")
         if spot in self.sol.post_index:
             v = self.sol.judge_post(cls, choice, allowance)
+            if self.sol.hands and suits is not None:
+                v["next"] = self.play_on(cls, choice, suits)
             label = self.sol.post[self.sol.post_index[spot]]["actions"][choice]
             hand = " ".join(cards) + (" | " + " ".join(board) if board else "")
         else:
@@ -318,7 +399,8 @@ def handler(trainer):
                 return self.send_error(404)
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             self.send(trainer.answer(body["spot"], int(body["cls"]), int(body["choice"]),
-                                     body["cards"], float(body["allowance"]), body.get("board", [])))
+                                     body["cards"], float(body["allowance"]), body.get("board", []),
+                                     body.get("suits")))
 
         def log_message(self, *args):
             pass
