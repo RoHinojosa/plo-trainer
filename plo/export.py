@@ -201,6 +201,9 @@ def build_full(s, avg, out, deals_per_seat, *, name, listing, seats, blinds, sta
     drills.expand_hands(s.game, n, flat.tree_arrays(), s.val, avg, s.ctab, starts[:, 11].astype(np.int64),
                         starts[:, 0].astype(np.int64), is_fold, deal_seed, 88_000_000 + seed * 10_000_000,
                         rec, res, dealt, hcount, over)
+    hero = flat.node_player[starts[:, 0]]
+    again = np.concatenate([dealt[np.arange(H)[:, None], 4 * hero[:, None] + np.arange(4)], dealt[:, -5:]], 1)
+    assert (again == starts[:, 2:11]).all(), "a kept hand was not dealt again with the cards that reached its spot"
     offset = np.concatenate([[0], np.cumsum(hcount)[:-1]])
     r_hand = np.repeat(np.arange(H), hcount)
     local = np.arange(int(hcount.sum())) - offset[r_hand]

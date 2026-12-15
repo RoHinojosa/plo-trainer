@@ -214,20 +214,24 @@ def test_every_answer_is_followed_to_the_end_of_the_hand(game, exported):
             assert won == [max(live, key=lambda p: cards[p])]
 
 
-def test_a_kept_hand_is_dealt_again_exactly_as_it_was_sampled(game):
+@pytest.mark.parametrize("cards", ["kuhn", "omaha"])
+def test_a_kept_hand_is_dealt_again_exactly_as_it_was_sampled(game, cards):
+    """Also with the real four-card deal, which, unlike Kuhn's, shuffles the deck it is given in place:
+    a replay from a fresh deck must still give the cards that reached the spot (bug found 2026-12-15)."""
     s, avg = game
     flat = s.flat
+    g, ctab = (s.game, s.ctab) if cards == "kuhn" else (kernel.OMAHA, kernel.card_data(np.zeros(52 ** 4, np.int16)))
     chunks, per = 4, 500
     rec = np.zeros((chunks, per * 24, drills.POOL_FIELDS), np.int32)
     count = np.zeros(chunks, np.int64)
-    drills.sample_pool(s.game, 3, flat.tree_arrays(), s.val, avg, s.ctab, chunks, per, 1234, rec, count)
+    drills.sample_pool(g, 3, flat.tree_arrays(), s.val, avg, ctab, chunks, per, 1234, rec, count)
     rec = np.concatenate([rec[c, :count[c]] for c in range(chunks)])[::5]
     H, room = len(rec), 256
     out = np.zeros((H, room, drills.HAND_FIELDS), np.int32)
     res, dealt = np.zeros((H, room), np.float32), np.zeros((H, 17), np.int8)
     cnt, over = np.zeros(H, np.int64), np.zeros(H, np.int8)
     fold = np.array([l == "fold" for l in flat.labels])
-    drills.expand_hands(s.game, 3, flat.tree_arrays(), s.val, avg, s.ctab, rec[:, 11].astype(np.int64),
+    drills.expand_hands(g, 3, flat.tree_arrays(), s.val, avg, ctab, rec[:, 11].astype(np.int64),
                         rec[:, 0].astype(np.int64), fold, 1234, 99, out, res, dealt, cnt, over)
     assert (cnt > 0).all() and not over.any()
     assert (out[:, 0, 2] == rec[:, 0]).all() and (out[:, 0, 3] == rec[:, 1]).all()     # same spot, same column

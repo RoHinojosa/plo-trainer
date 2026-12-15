@@ -61,6 +61,8 @@ def sample_pool(game, n, tree, val, avg, cards, chunks, iters, base_seed, rec, c
         for i in range(iters):
             h = ch * iters + i
             np.random.seed(base_seed + h)
+            for q in range(52):          # a fresh deck, as `expand_hands` starts from: the Omaha deal shuffles in place
+                deck[q] = q
             deal(game, n, K, deck, cards, cls, cls2, scores, board, tmp)
             node = 0
             while node_nact[node] > 0:
