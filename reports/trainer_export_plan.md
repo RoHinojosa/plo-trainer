@@ -111,3 +111,7 @@ The page works in the browser on the dry file: a flop drill dealt, answered and 
 | 300M | about 3 h | 99% or more | about 90% or more | about 90% or more | about 90% | about 90% |
 
 Drills that are not priced still show how often the solution plays each action. **E5 waits for the owner's OK** and for the choice between 100M and 300M deals per seat.
+
+## Update 2026-12-14: E5 done
+
+The owner chose 300M deals per seat. The run took 178 min at 10.2 GB and wrote 307,081 drills at 17,755 postflop spots. Priced in bb (statistical confidence): flop 91.2%, turn 92.4%, river 79.9% (below the rough 300M projection above), all drills 89.4%. 20 of 20 checked drills match the solution. Full report: `reports/m7_trainer_export.md`.
