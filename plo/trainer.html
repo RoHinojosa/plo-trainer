@@ -5,46 +5,124 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PLO Trainer</title>
 <style>
-  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --mute:#6b6a63; --line:#dedcd3; --good:#1a7f4b; --bad:#b3261e; --accent:#23527c; --red:#c62828; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#161714; --card:#202220; --ink:#ecebe6; --mute:#9a998f; --line:#34362f; --good:#5fcf8f; --bad:#ff8a80; --accent:#7fb2e5; --red:#ff6b6b; }
+  /* The look follows Sim Royale's poker room table (scripts/ui/app_theme.gd, scripts/ui/vc_theme.gd):
+     dark rim, padded rail with a thin gold line, deep green felt, dark seat plates edged in gold, cream cards. */
+  :root {
+    --bg-deep:#08241a; --bg:#0b2e1b; --rim:#06170d; --rail:#123524; --felt-edge:#0f3a22; --felt-mid:#1a5733;
+    --plate:#0a2616; --gold:#d4af37; --gold-soft:#f1d98a; --gold-deep:#8a6d16; --ink:#f4efe0; --ink-dark:#14210f;
+    --muted:#a9c2b2; --card-face:#f7f3e6; --card-edge:#b9a665; --card-red:#b3261e; --card-black:#1b1b1b;
+    --back:#0e3b22; --good:#7ddc8e; --bad:#ff8a80; --warn:#ffc86b; --green-btn:#1d5c39;
   }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui, sans-serif; }
-  main { max-width:720px; margin:0 auto; padding:16px; }
-  h1 { font-size:20px; margin:0 0 2px; }
-  .note { color:var(--mute); font-size:13px; margin:0 0 14px; }
-  .caution { color:var(--bad); }
-  .controls { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; margin-bottom:14px; font-size:14px; }
-  select, input[type=range] { font:inherit; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
-  .title { font-weight:600; }
-  .sub { color:var(--mute); font-size:14px; }
-  .hand { display:flex; gap:8px; margin:14px 0; align-items:center; }
-  .hand .lbl { min-width:64px; color:var(--mute); font-size:13px; }
-  .hand.board .c { background:var(--card); }
-  .c { min-width:56px; padding:8px 0; text-align:center; font-size:26px; font-weight:600; border:1px solid var(--line); border-radius:8px; background:var(--bg); }
-  .c.r { color:var(--red); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(ellipse at 50% 30%, var(--bg) 0%, var(--bg-deep) 70%) fixed;
+         color:var(--ink); font:16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; min-height:100vh; }
+  main { max-width:1040px; margin:0 auto; padding:12px 14px 40px; }
+
+  /* top strip: what you practise, as the room's "Stand up / Games: ..." strip */
+  .strip { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; font-size:14px; color:var(--muted); margin-bottom:10px; }
+  .strip h1 { margin:0; font-size:18px; color:var(--gold-soft); font-weight:700; }
+  .strip select { font:inherit; background:var(--plate); color:var(--ink); border:1px solid var(--gold-deep); border-radius:8px; padding:5px 8px; }
+  .strip input[type=range] { accent-color:var(--gold); vertical-align:middle; }
+  .strip b { color:var(--ink); }
+  .solnote { font-size:12px; color:var(--muted); margin:0 0 10px; }
+
+  /* the table */
+  .table { position:relative; width:100%; aspect-ratio:16/8.6; margin:0 auto; }
+  .table.tall { aspect-ratio:3/4.3; }
+  .rim { position:absolute; inset:3% 1%; border-radius:999px; background:var(--rim); box-shadow:0 10px 30px rgba(0,0,0,.45); }
+  .table.tall .rim { border-radius:180px; inset:2% 3%; }
+  .rail { position:absolute; inset:1.6%; border-radius:inherit; background:var(--rail); border:2px solid var(--gold); }
+  .felt { position:absolute; inset:5%; border-radius:inherit;
+          background:radial-gradient(ellipse at 50% 45%, var(--felt-mid) 0%, var(--felt-edge) 78%);
+          box-shadow:inset 0 0 40px rgba(0,0,0,.35); }
+
+  .seat { position:absolute; transform:translate(-50%, -50%); display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .backs { display:flex; gap:2px; height:34px; }
+  .back { width:24px; height:34px; border-radius:4px; background:var(--back); border:1.5px solid var(--gold);
+          display:flex; align-items:center; justify-content:center; color:var(--gold); font-size:13px; }
+  .plate { min-width:118px; padding:4px 12px 5px; border-radius:10px; background:var(--plate); border:1.5px solid rgba(212,175,55,.6);
+           text-align:center; box-shadow:0 3px 8px rgba(0,0,0,.35); }
+  .plate .who { font-weight:700; font-size:15px; }
+  .plate .chips { color:var(--gold); font-weight:700; font-size:14px; }
+  .plate .said { color:var(--muted); font-size:13px; min-height:17px; }
+  .seat.out { opacity:.38; }
+  .seat.out .backs { visibility:hidden; }
+  .seat.allin .chips { color:var(--warn); }
+  .dealer { position:absolute; width:24px; height:24px; border-radius:50%; background:var(--ink); color:var(--ink-dark);
+            font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center; border:2px solid var(--gold);
+            transform:translate(-50%, -50%); box-shadow:0 2px 4px rgba(0,0,0,.4); }
+  .front { position:absolute; transform:translate(-50%, -50%); display:flex; align-items:center; gap:5px;
+           font-weight:700; font-size:14px; color:var(--ink); white-space:nowrap; }
+  .chip { width:16px; height:16px; border-radius:50%; background:var(--back); border:3px dashed var(--gold-soft); }
+
+  .middle { position:absolute; left:50%; top:23%; transform:translateX(-50%); width:56%; text-align:center; }
+  .table.tall { margin-top:22px; }
+  .table.tall .middle { top:30%; width:56%; }
+  .table.tall .middle .what { font-size:14px; }
+  .middle .what { color:var(--gold); font-weight:700; font-size:17px; margin-bottom:6px; }
+  .middle .board { display:flex; justify-content:center; gap:5px; min-height:66px; }
+  .middle .pot { margin-top:8px; font-weight:700; font-size:17px; display:flex; justify-content:center; align-items:center; gap:8px; }
+  .middle .street { color:var(--gold-soft); font-size:13px; margin-top:2px; }
+
+  .card { width:46px; height:64px; border-radius:6px; background:var(--card-face); border:1.5px solid var(--card-edge);
+          color:var(--card-black); display:flex; flex-direction:column; align-items:center; justify-content:center;
+          line-height:1; font-weight:800; box-shadow:0 2px 5px rgba(0,0,0,.35); }
+  .card .r { font-size:24px; } .card .s { font-size:20px; margin-top:2px; }
+  .card.red { color:var(--card-red); }
+  .card.big { width:62px; height:86px; } .card.big .r { font-size:32px; } .card.big .s { font-size:26px; }
+
+  .me { position:absolute; left:50%; bottom:2.5%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .me .hand { display:flex; gap:5px; }
+  .me .plate { border-color:var(--gold); border-width:2px; min-width:220px; }
+  .me .plate .who { color:var(--gold-soft); }
+
+  /* below the table: the betting so far (the room's message box) and the choices */
+  .bottom { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.25fr); gap:12px; margin-top:8px; align-items:start; }
+  .messages { background:rgba(1,18,10,.9); border:1px solid rgba(212,175,55,.35); border-radius:10px; padding:8px 12px; font-size:14px; }
+  .messages .line { margin:1px 0; } .messages .line b { color:var(--gold-soft); font-weight:600; }
+  .messages .note { color:var(--muted); font-size:12px; margin-top:6px; }
+  .messages .caution { color:var(--warn); font-size:12px; margin-top:4px; }
   .choices { display:flex; flex-wrap:wrap; gap:8px; }
-  button { font:inherit; padding:10px 16px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:8px; cursor:pointer; }
-  button.alt { background:transparent; color:var(--accent); }
-  button:disabled { opacity:.45; cursor:default; }
-  .verdict { font-weight:600; margin:0 0 8px; }
+  .choices button { flex:1 1 140px; min-height:54px; font:inherit; font-weight:700; font-size:15px; border-radius:12px; cursor:pointer;
+                    border:2px solid var(--gold-deep); background:var(--green-btn); color:var(--ink); padding:6px 10px;
+                    box-shadow:0 3px 0 var(--gold-deep); position:relative; }
+  .choices button.main { background:var(--gold); color:var(--ink-dark); border-color:var(--gold-soft); }
+  .choices button.fold { background:var(--plate); color:var(--bad); border-color:rgba(255,138,128,.6); box-shadow:0 3px 0 rgba(255,138,128,.35); }
+  .choices button:disabled { cursor:default; }
+  .choices button.mine { outline:3px solid var(--ink); outline-offset:2px; }
+  .choices button .freq { display:block; font-size:12px; font-weight:600; opacity:.9; margin-top:2px; }
+  .choices button .bar { position:absolute; left:0; bottom:0; height:4px; border-radius:0 0 10px 10px; background:var(--good); }
+  kbd { font-size:11px; opacity:.65; font-weight:600; margin-left:4px; }
+
+  .panel { background:rgba(1,18,10,.9); border:1px solid rgba(212,175,55,.35); border-radius:12px; padding:12px 14px; margin-top:12px; }
+  .verdict { font-weight:800; font-size:18px; margin:0 0 6px; }
   .verdict.good { color:var(--good); } .verdict.bad { color:var(--bad); }
-  table { border-collapse:collapse; width:100%; font-size:14px; margin:8px 0; }
-  th, td { text-align:left; padding:4px 8px 4px 0; border-bottom:1px solid var(--line); }
-  td.n, th.n { text-align:right; }
-  tr.best td { font-weight:600; } tr.mine td:first-child::after { content:" \2190 you"; color:var(--accent); font-weight:400; }
-  ul { margin:6px 0 0; padding-left:18px; } li { margin:2px 0; }
-  kbd { border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:12px; color:var(--mute); }
+  .sub { color:var(--muted); font-size:13px; margin-top:4px; }
+  table.mix { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  table.mix th, table.mix td { text-align:left; padding:4px 8px 4px 0; border-bottom:1px solid rgba(212,175,55,.2); }
+  table.mix td.n, table.mix th.n { text-align:right; }
+  table.mix tr.best td { color:var(--gold-soft); font-weight:700; }
+  table.mix tr.mine td:first-child::after { content:" \2190 you"; color:var(--ink); font-weight:400; }
+  .next { margin-top:8px; font:inherit; font-weight:700; padding:10px 22px; border-radius:12px; cursor:pointer;
+          background:var(--gold); color:var(--ink-dark); border:2px solid var(--gold-soft); box-shadow:0 3px 0 var(--gold-deep); }
+  .panel .title { font-weight:700; color:var(--gold-soft); }
+  ul { margin:6px 0 0; padding-left:18px; } li { margin:2px 0; font-size:14px; }
+
+  @media (max-width:720px) {
+    .bottom { grid-template-columns:1fr; }
+    .plate { min-width:84px; padding:3px 6px; } .plate .who { font-size:13px; } .plate .chips, .plate .said { font-size:12px; }
+    .back { width:16px; height:24px; font-size:9px; } .backs { height:24px; }
+    .card { width:34px; height:48px; } .card .r { font-size:18px; } .card .s { font-size:15px; }
+    .card.big { width:52px; height:72px; } .card.big .r { font-size:27px; } .card.big .s { font-size:22px; }
+    .middle .board { min-height:50px; } .middle .what { font-size:15px; } .middle .pot { font-size:15px; }
+    .me .plate { min-width:160px; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <h1>PLO Trainer</h1>
-  <p class="note" id="note">Loading...</p>
-
-  <div class="controls">
+  <div class="strip">
+    <h1>PLO Trainer</h1>
     <label>Practise <select id="group">
       <option value="all">All spots</option>
       <option value="preflop">Preflop: all</option>
@@ -60,20 +138,108 @@
     <label><input type="checkbox" id="focus"> More of what I get wrong</label>
     <label>Allow a mistake of up to <b id="allowShow"></b> bb <input type="range" id="allow" min="0" max="0.5" step="0.01"></label>
   </div>
+  <p class="solnote" id="note">Loading...</p>
 
-  <div class="card" id="spot"></div>
-  <div class="card" id="feedback" hidden></div>
-  <div class="card" id="stats"></div>
+  <div class="table" id="table">
+    <div class="rim"><div class="rail"></div><div class="felt"></div></div>
+    <div id="seats"></div>
+    <div class="middle" id="middle"></div>
+    <div class="me" id="me"></div>
+  </div>
+
+  <div class="bottom">
+    <div class="messages" id="messages"></div>
+    <div class="choices" id="choices"></div>
+  </div>
+  <div class="panel" id="feedback" hidden></div>
+  <div class="panel" id="stats"></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 let current = null, answered = false;
 
-const suitClass = c => (c[1] === 'd' || c[1] === 'h') ? 'c r' : 'c';
 const SYMBOL = {c:'♣', d:'♦', h:'♥', s:'♠'};
+const STREET_WORD = {preflop:'Preflop', flop:'The flop', turn:'The turn', river:'The river'};
 const fmt = x => x.toFixed(2);
-const num = x => +x.toFixed(2);
-const cardsHTML = cs => cs.map(c => `<div class="${suitClass(c)}">${c[0] === 'T' ? '10' : c[0]}${SYMBOL[c[1]]}</div>`).join('');
+const num = x => +(+x).toFixed(2);
+const cardHTML = (c, big) => `<div class="card${big ? ' big' : ''}${'dh'.includes(c[1]) ? ' red' : ''}">` +
+  `<span class="r">${c[0] === 'T' ? '10' : c[0]}</span><span class="s">${SYMBOL[c[1]]}</span></div>`;
+
+// Where each seat sits, counted clockwise from you (you are always at the bottom): [x %, y %] of the table box.
+const SPOTS = {
+  wide: {seat: [null, [12, 70], [13, 29], [50, 10], [87, 29], [88, 70]], front: [[64, 66], [27, 62], [28, 38], [50, 27], [72, 38], [73, 62]],
+         dealer: [[36, 89], [21, 81], [22, 37], [60, 6], [78, 37], [79, 81]]},
+  tall: {seat: [null, [14, 57], [14, 24], [50, 10], [86, 24], [86, 57]], front: [[82, 72], [33, 57], [33, 24], [66, 9], [67, 24], [67, 57]],
+         dealer: [[11, 93], [27, 49], [27, 16], [35, 3], [73, 16], [73, 49]]},
+};
+
+function layout() { $('table').classList.toggle('tall', window.innerWidth < 720); }
+window.addEventListener('resize', () => { layout(); if (current) drawTable(); });
+
+function drawTable() {
+  const t = current, rows = t.table || [], n = rows.length, hero = t.hero;
+  const where = SPOTS[$('table').classList.contains('tall') ? 'tall' : 'wide'];
+  const btn = rows.findIndex(r => r.seat === 'BTN');
+  let html = '';
+  rows.forEach((r, s) => {
+    const rel = (s - hero + n) % n;
+    const cls = 'seat' + (r.out ? ' out' : '') + (r.left <= 0 && !r.out ? ' allin' : '');
+    if (rel !== 0) {
+      const [x, y] = where.seat[rel];
+      html += `<div class="${cls}" style="left:${x}%;top:${y}%">
+        <div class="backs">${'<div class="back">♠</div>'.repeat(4)}</div>
+        <div class="plate"><div class="who">${r.seat}</div>
+          <div class="chips">${r.left <= 0 && !r.out ? 'All-in' : num(r.left) + ' bb'}</div>
+          <div class="said">${r.said || '&nbsp;'}</div></div></div>`;
+    }
+    if (r.front > 0) {
+      const [x, y] = where.front[rel];
+      html += `<div class="front" style="left:${x}%;top:${y}%"><span class="chip"></span>${num(r.front)}</div>`;
+    }
+    if (s === btn) {
+      const [x, y] = where.dealer[rel];
+      html += `<div class="dealer" style="left:${x}%;top:${y}%">D</div>`;
+    }
+  });
+  $('seats').innerHTML = html;
+
+  const me = rows[hero] || {seat: '', left: t.stack};
+  const playing = rows.filter(r => !r.out).length;
+  const facing = t.to_call > 0 ? `${num(t.to_call)} to call` : 'Nothing to call';
+  $('middle').innerHTML =
+    `<div class="what">${t.title}</div>
+     <div class="board">${t.board.map(c => cardHTML(c)).join('')}</div>
+     <div class="pot"><span class="chip"></span><span class="chip"></span>Pot ${num(t.pot)}. ${facing}.</div>
+     <div class="street">${STREET_WORD[t.street] || ''}. Pot limit, ${t.stack} bb stacks${t.board.length ? ', ' + playing + ' players' : ''}.</div>`;
+  $('me').innerHTML =
+    `<div class="hand">${t.cards.map(c => cardHTML(c, true)).join('')}</div>
+     <div class="plate"><div class="who">You (${me.seat})</div>
+       <div class="chips">${num(me.left)} bb behind. Your turn</div></div>`;
+}
+
+function drawMessages() {
+  const t = current;
+  const lines = t.history.split(/\. (?=(?:Flop|Turn|River):)/).map(l => {
+    const m = l.match(/^(Preflop|Flop|Turn|River): (.*)$/);
+    return m ? `<div class="line"><b>${m[1]}:</b> ${m[2]}.</div>` : `<div class="line"><b>Preflop:</b> ${l}.</div>`;
+  });
+  $('messages').innerHTML = lines.join('') +
+    (t.note ? `<div class="note">${t.note}.</div>` : '') +
+    (t.caution ? `<div class="caution">Least trusted spot: ${t.caution}.</div>` : '');
+}
+
+function buttonKind(text) {
+  const w = text.toLowerCase();
+  if (w.startsWith('fold')) return 'fold';
+  if (w.startsWith('check') || w.startsWith('call') || w.startsWith('limp')) return 'main';
+  return '';
+}
+
+function drawChoices() {
+  $('choices').innerHTML = current.choices.map(c =>
+    `<button class="${buttonKind(c.text)}" data-i="${c.index}">${c.text}<kbd>${c.index + 1}</kbd></button>`).join('');
+  document.querySelectorAll('.choices button').forEach(b => b.onclick = () => answer(+b.dataset.i));
+}
 
 async function getJSON(url, options) { const r = await fetch(url, options); return r.json(); }
 
@@ -81,25 +247,22 @@ async function deal() {
   const q = 'group=' + $('group').value + '&focus=' + ($('focus').checked ? 1 : 0);
   current = await getJSON('/deal?' + q); answered = false;
   $('feedback').hidden = true;
-  const post = current.board.length > 0;
-  const stacks = post ? `${num(current.behind)} behind` : `stacks ${current.stack} bb`;
-  $('spot').innerHTML =
-    `<div class="title">${current.title}</div>
-     <div class="sub">${current.history}. Pot ${num(current.pot)}, ${current.to_call > 0 ? num(current.to_call) + ' to call' : 'nothing to call'}, ${stacks}.</div>
-     ${current.caution ? `<div class="sub caution">Least trusted spot: ${current.caution}.</div>` : ''}
-     ${post ? `<div class="hand board"><span class="lbl">Board</span>${cardsHTML(current.board)}</div>` : ''}
-     <div class="hand">${post ? '<span class="lbl">You</span>' : ''}${cardsHTML(current.cards)}</div>
-     ${post ? `<div class="sub">${current.note}.</div>` : ''}
-     <div class="choices">${current.choices.map(c => `<button data-i="${c.index}">${c.text} <kbd>${c.index + 1}</kbd></button>`).join('')}</div>`;
-  document.querySelectorAll('.choices button').forEach(b => b.onclick = () => answer(+b.dataset.i));
+  drawTable(); drawMessages(); drawChoices();
 }
 
 async function answer(i) {
   if (answered) return; answered = true;
-  document.querySelectorAll('.choices button').forEach(b => b.disabled = true);
+  const buttons = [...document.querySelectorAll('.choices button')];
+  buttons.forEach(b => b.disabled = true);
   const v = await getJSON('/answer', {method: 'POST', body: JSON.stringify({
     spot: current.spot, cls: current.cls, choice: i, cards: current.cards, board: current.board,
     allowance: +$('allow').value})});
+  buttons.forEach((b, j) => {                       // the solution's mix, on the buttons themselves
+    const a = v.actions[j];
+    b.insertAdjacentHTML('beforeend', `<span class="freq">plays ${(a.freq * 100).toFixed(0)}%${a.ev === null ? '' : ' · ' + (a.ev >= 0 ? '+' : '') + fmt(a.ev) + ' bb'}</span>` +
+      `<span class="bar" style="width:${(a.freq * 100).toFixed(0)}%"></span>`);
+    if (j === i) b.classList.add('mine');
+  });
   const rows = v.actions.map((a, j) => `<tr class="${j === v.best ? 'best' : ''} ${j === i ? 'mine' : ''}">
       <td>${a.label}</td><td class="n">${(a.freq * 100).toFixed(0)}%</td><td class="n">${a.ev === null ? '-' : (a.ev >= 0 ? '+' : '') + fmt(a.ev)}</td></tr>`).join('');
   const verdict = v.correct
@@ -108,10 +271,10 @@ async function answer(i) {
   $('feedback').hidden = false;
   $('feedback').innerHTML =
     `<p class="verdict ${v.correct ? 'good' : 'bad'}">${verdict}</p>
-     <table><tr><th>Action</th><th class="n">Solution plays</th><th class="n">EV (bb)</th></tr>${rows}</table>
+     <table class="mix"><tr><th>Action</th><th class="n">Solution plays</th><th class="n">EV (bb)</th></tr>${rows}</table>
      <div class="sub">${v.why}</div>
      <div class="sub">"Solution plays" is approximated game theory. EV is estimated EV, good to about ±${v.ev_se === null ? '?' : fmt(v.ev_se)} bb for this spot (statistical confidence).${v.caution ? ' Least trusted spot: ' + v.caution + '.' : ''}</div>
-     <p><button id="next">Next hand <kbd>Enter</kbd></button></p>`;
+     <button class="next" id="next">Next hand <kbd>Enter</kbd></button>`;
   $('next').onclick = deal; $('next').focus();
   loadStats();
 }
@@ -137,6 +300,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && answered) { e.preventDefault(); deal(); }
   else if (!answered && current && /^[1-9]$/.test(e.key) && +e.key <= current.choices.length) answer(+e.key - 1);
 });
+layout();
 loadStats().then(deal);
 </script>
 </body>

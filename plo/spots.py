@@ -34,11 +34,12 @@ class Spot:
     caution: str = ""       # why the spot is least trusted, or "" if it is not
 
 
-def caution(group, hero, n_seats):
-    """Why a spot is least trusted, or "" if it is not."""
+def caution(group, hero, n_seats, full_game=False):
+    """Why a spot is least trusted, or "" if it is not. In a preflop-only solution facing a 3-bet is the
+    hero's last decision; in a solution of the full game (`full_game`) the hand goes on after a call."""
     if hero == n_seats - 1:
         return "big blind spots are the least checked part of the solution"
-    return "your last decision in the hand, the least checked kind" if group == "vs_3bet" else ""
+    return "your last decision in the hand, the least checked kind" if group == "vs_3bet" and not full_game else ""
 
 
 def _raise_label(flat, path):

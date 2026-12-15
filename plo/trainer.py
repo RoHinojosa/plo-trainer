@@ -231,7 +231,8 @@ class Trainer:
         cards = sorted((int(c) >> 2) * 4 + suits[int(c) & 3] for c in self.sol.reps[cls])[::-1]
         return dict(spot=sp["id"], title=sp["title"], history=sp["history"], pot=sp["pot"],
                     to_call=sp["to_call"], stack=self.stack, group=sp["group"], cls=cls, caution=sp["caution"],
-                    cards=[name(c) for c in cards], board=[], behind=None,
+                    cards=[name(c) for c in cards], board=[], behind=None, street="preflop",
+                    hero=sp["hero"], table=sp.get("table"),
                     choices=[dict(index=j, text=nice(l)) for j, l in enumerate(sp["actions"])])
 
     def pick_item(self, group, focus):
@@ -263,7 +264,8 @@ class Trainer:
         return dict(spot=sp["id"], title=sp["title"], history=sp["history"], pot=sp["pot"],
                     to_call=sp["to_call"], stack=self.stack, behind=sp["behind"], group=sp["street"], cls=item,
                     caution=sp["caution"], cards=[name(c) for c in hand], board=[name(c) for c in board],
-                    note=GROUPED, choices=[dict(index=j, text=t) for j, t in enumerate(sp["texts"])])
+                    note=GROUPED, street=sp["street"], hero=sp["hero"], table=sp.get("table"),
+                    choices=[dict(index=j, text=t) for j, t in enumerate(sp["texts"])])
 
     def answer(self, spot, cls, choice, cards, allowance, board=()):
         name_ = self.sol.meta.get("solution", {}).get("name")

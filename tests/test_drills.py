@@ -156,3 +156,10 @@ def test_the_full_export_writes_spots_and_drills_that_match_the_tables(game, tmp
         assert info["caution"] == ("river" if info["street"] == "river" else "")
         assert len(info["texts"]) == k
     assert (z["post_n"] > 0).all()
+    # the seat table: the chips everyone has put in add up to the pot, and the hero is still in the hand
+    for info in meta["post_spots"] + meta["spots"]:
+        table = info["table"]
+        assert [r["seat"] for r in table] == list(SEATS)
+        assert sum(30.0 - r["left"] for r in table) == pytest.approx(info["pot"])
+        assert not table[info["hero"]]["out"]
+    assert [r["front"] for r in meta["spots"][0]["table"]] == [0.0, 0.5, 1.0]     # preflop: the blinds in front

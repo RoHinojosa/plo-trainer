@@ -257,7 +257,8 @@ def build_full(s, avg, out, deals_per_seat, *, name, listing, seats, blinds, sta
         solution_deals=s.iterations, deals_per_seat=deals_per_seat, pool_deals=per * POOL_CHUNKS,
         postflop_decisions=int(seen.sum()), pool_target=pool_target, built=time.strftime("%Y-%m-%d %H:%M"),
         spots=[dict(id=sp.id, group=sp.group, hero=sp.hero, title=sp.title, history=sp.history,
-                    pot=sp.pot, to_call=sp.to_call, actions=list(sp.actions), ev_se=se, caution=sp.caution)
+                    pot=sp.pot, to_call=sp.to_call, actions=list(sp.actions), ev_se=se, caution=sp.caution,
+                    table=drills.table_at(flat, seats, blinds, stack, sp.path))
                for sp, se in zip(listing, spot_se)],
         post_spots=post_spots,
         tags=[describe([int(c) for c in rep]) for rep in reps] if reps is not None else [],

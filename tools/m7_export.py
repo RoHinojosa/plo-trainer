@@ -23,7 +23,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plo import config, export, solver, tables                # noqa: E402
-from plo.spots import spots                                    # noqa: E402
+from plo.spots import caution, spots                           # noqa: E402
 import m3b                                                     # noqa: E402
 import m5                                                      # noqa: E402
 
@@ -57,6 +57,11 @@ def joined(*parts):
     return "; ".join(p for p in parts if p)
 
 
+def pre_caution(spot, group, hero, n):
+    """A preflop spot's flags in the full game: the general rule (plo.spots.caution) and this solve's own."""
+    return joined(caution(group, hero, n, full_game=True), PRE_CAUTIONS.get(spot, ""))
+
+
 def post_caution(info, bb):
     return joined(BB_CAUTION if info["hero"] == bb else "", LAST_CAUTION if info["street"] == "river" else "")
 
@@ -85,7 +90,7 @@ def main():
     seats, n = list(cfg.seats), len(cfg.seats)
     blinds = [0.0] * n
     blinds[n - 2], blinds[n - 1] = cfg.small_blind, cfg.big_blind
-    listing = [sp.__class__(**{**sp.__dict__, "caution": joined(sp.caution, PRE_CAUTIONS.get(sp.id, ""))})
+    listing = [sp.__class__(**{**sp.__dict__, "caution": pre_caution(sp.id, sp.group, sp.hero, n)})
                for sp in spots(s.flat, cfg.seats, cfg.small_blind, cfg.big_blind)]
     export.build_full(s, avg, args.out, args.deals, name=NAME, listing=listing, seats=seats, blinds=blinds,
                       stack=float(cfg.stack_bb), pool_deals=args.pool_deals, pool_target=args.pool_target,

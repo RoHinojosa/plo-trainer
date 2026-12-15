@@ -191,6 +191,47 @@ def action_words(label, pot, owe, left):
     return f"Raise pot (puts in {add:g})", f"raises pot ({add:g})"
 
 
+_SAID = {"fold": "Fold", "check": "Check", "call": "Call", "limp": "Limp", "bet": "Bet", "raise": "Raise",
+         "all-in": "All-in"}
+
+
+def table_at(flat, seats, blinds, stack, path):
+    """The table as the hero sees it at the end of `path`: for every seat, the chips it has left, the chips
+    in front of it on this street, whether it folded, and its last action on this street ("" if none yet).
+    Preflop the blinds count as chips in front. Preflop nodes carry no chip counts in the joint tree, so the
+    preflop part is replayed from the labels (raises name the total); after the flop the tree's own counts
+    are used (postflop labels name the chips added)."""
+    n = len(seats)
+    inv = list(blinds)
+    out = [False] * n
+    said = [""] * n
+    base = [0.0] * n
+    street = 0
+    bet = max(blinds)
+    for i in range(len(path) + 1):
+        at = flat.paths[path[:i]]
+        now = int(flat.node_use2[at])
+        if now > 0:
+            inv = [float(x) for x in flat.node_inv[at]]
+            out = [bool(x) for x in flat.node_out[at]]
+        if now != street:                              # a new street: fresh actions, chips in front start at 0
+            street, said, base = now, [""] * n, list(inv)
+        if i == len(path):
+            break
+        label, seat = path[i], int(flat.node_player[at])
+        said[seat] = _SAID[label.split()[0]]
+        if now == 0:                                   # preflop replay, as plo.spots._describe
+            if label == "fold":
+                out[seat] = True
+            elif label.startswith(("raise", "all-in")):
+                bet = float(label.split()[1])
+                inv[seat] = bet
+            else:
+                inv[seat] = bet
+    return [dict(seat=seats[s], left=round(stack - inv[s], 2), front=round(inv[s] - base[s], 2), out=out[s],
+                 said=said[s] if said[s] or not out[s] else "Folded") for s in range(n)]
+
+
 def postflop_spot(flat, seats, blinds, stack, node, paths=None):
     """Everything the trainer shows about a postflop decision node, in words."""
     from plo.spots import _describe
@@ -226,4 +267,5 @@ def postflop_spot(flat, seats, blinds, stack, node, paths=None):
         history=f"Preflop: {pre_history}" + "".join(f". {b}" for b in before),
         family=f"{pre_history} · {STREETS[street]} · {'facing a bet' if owe > 0 else 'no bet to you'}",
         pot=pot, to_call=owe, behind=left, actions=list(labels),
-        texts=[action_words(l, pot, owe, left)[0] for l in labels])
+        texts=[action_words(l, pot, owe, left)[0] for l in labels],
+        table=table_at(flat, seats, blinds, stack, path))
