@@ -124,23 +124,42 @@ DECISIONS_PER_DEAL = 24  # room per dealt hand for its postflop decisions (three
 HAND_ROOM = 256          # room per kept hand for its records: its decisions and ends, every answer followed
 
 
-def _halves(s, avg, slot, qoff, n_q, n_slots, deals_per_seat, seed, log):
-    """Two independent value passes, each half the deals, every seat as hero. Per half: (qsum, wsum, wsq)."""
+def _halves(s, avg, slot, qoff, n_q, n_slots, deals_per_seat, seed, log, parts=None):
+    """Two independent value passes, each half the deals, every seat as hero. Per half: (qsum, wsum, wsq).
+    `parts`: a folder where the running sums are saved after each seat's pass, so a run that is stopped
+    (killed for memory, say) resumes from its last finished pass; every pass has its own seed, so the result
+    is the same up to rounding. The folder is checked against this run's layout before it is used."""
     from plo import drills
     flat = s.flat
     out = []
     per = max(1, deals_per_seat // 2 // POOL_CHUNKS)
+    key = np.array([n_q, n_slots, per, seed, flat.n_players, int(np.asarray(slot, np.int64).sum() % 1_000_000_007)],
+                   np.int64)
     for h in range(2):
+        base = (np.zeros(n_q), np.zeros(n_slots), np.zeros(n_slots))
+        done = 0
+        saved = Path(parts) / f"half{h}.npz" if parts is not None else None
+        if saved is not None and saved.exists():
+            with np.load(saved) as z:
+                if np.array_equal(z["key"], key):
+                    base, done = (z["q"], z["w"], z["w2"]), int(z["done"])
+                    log(f"half {h + 1}: resuming after {done} of {flat.n_players} seats from {saved}")
         q = np.zeros((POOL_CHUNKS, n_q))
         w = np.zeros((POOL_CHUNKS, n_slots))
         w2 = np.zeros((POOL_CHUNKS, n_slots))
-        for seat in range(flat.n_players):
+        for seat in range(done, flat.n_players):
             t = time.time()
             drills.action_values(s.game, flat.n_players, flat.tree_arrays(), s.val, avg, s.ctab, seat, POOL_CHUNKS,
                                  per, 9_000_000 + seed * 100_000_000 + h * 10_000_000 + seat * 100_000,
                                  slot, qoff, q, w, w2)
             log(f"half {h + 1}, seat {seat}: {per * POOL_CHUNKS:,} deals in {time.time() - t:.0f}s")
-        out.append((q.sum(0), w.sum(0), w2.sum(0)))
+            if saved is not None:
+                saved.parent.mkdir(parents=True, exist_ok=True)
+                tmp = saved.with_name(saved.stem + ".tmp.npz")
+                np.savez(tmp, key=key, done=seat + 1, q=base[0] + q.sum(0), w=base[1] + w.sum(0),
+                         w2=base[2] + w2.sum(0))
+                tmp.replace(saved)
+        out.append((base[0] + q.sum(0), base[1] + w.sum(0), base[2] + w2.sum(0)))
     return out
 
 
@@ -235,7 +254,8 @@ def build_full(s, avg, out, deals_per_seat, *, name, listing, seats, blinds, sta
     qoff = np.concatenate([[0], np.cumsum(nact)[:-1]]).astype(np.int64)
     log(f"recording {len(slot_node):,} columns ({n_pre:,} preflop), {int(nact.sum()):,} action values")
     # 3. values, two halves
-    halves = _halves(s, avg, slot, qoff, int(nact.sum()), len(slot_node), deals_per_seat, seed, log)
+    parts = Path(str(out) + ".parts")                  # the value pass's running sums, until the file is written
+    halves = _halves(s, avg, slot, qoff, int(nact.sum()), len(slot_node), deals_per_seat, seed, log, parts)
     q = halves[0][0] + halves[1][0]
     w = halves[0][1] + halves[1][1]
     w2 = halves[0][2] + halves[1][2]
@@ -316,6 +336,10 @@ def build_full(s, avg, out, deals_per_seat, *, name, listing, seats, blinds, sta
                         post_spot=rec_spot, post_slot=rec_slot, post_col=np.where(dec, rec[:, 3], -1).astype(np.int32),
                         post_result=np.where(dec, np.nan, res).astype(np.float32), post_winners=rec[:, 7].astype(np.int16),
                         post_freq=pf, post_ev=pe, post_n=np.round(n_eff[n_pre:]).astype(np.int32), **arrays)
+    for f in ("half0.npz", "half1.npz"):
+        (parts / f).unlink(missing_ok=True)
+    if parts.exists() and not any(parts.iterdir()):
+        parts.rmdir()
     log(f"wrote {out}: {len(listing)} preflop spots, {len(post_spots):,} postflop spots, {len(ends):,} ends, "
         f"{H:,} hands, {int(dec.sum()):,} decisions")
     return meta

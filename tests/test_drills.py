@@ -239,3 +239,37 @@ def test_a_kept_hand_is_dealt_again_exactly_as_it_was_sampled(game, cards):
     for k in range(H):
         assert (dealt[k, 4 * seat[k]:4 * seat[k] + 4] == rec[k, 2:6]).all()           # same cards
         assert (dealt[k, 12:17] == rec[k, 6:11]).all()                                  # same board
+
+
+def test_a_stopped_export_resumes_from_its_last_finished_pass(game, exported, tmp_path, monkeypatch):
+    """The 300M-deal value pass takes three hours; on 2026-12-15 it was killed for memory 2 h 40 min in.
+    Its running sums are saved after each seat's pass, and a second run picks up from there."""
+    s, avg = game
+    flat = s.flat
+    z_full, _, _ = exported
+    root = Spot("open:BTN", "open", 0, 0, (), "You are BTN", "everyone folds", 1.5, 1.0,
+                tuple(flat.labels[:flat.node_nact[0]]))
+    args = dict(name="test", listing=[root], seats=SEATS, blinds=[0.0, 0.5, 1.0], stack=30.0, pool_deals=20_000,
+                hands=300, post_caution=lambda info: "river" if info["street"] == "river" else "")
+    out = tmp_path / "t.npz"
+    real, calls, lines = drills.action_values, [], []
+
+    def stopped(*a):
+        calls.append(1)
+        if len(calls) == 5:                             # half 2, second seat
+            raise MemoryError("killed")
+        real(*a)
+
+    monkeypatch.setattr(drills, "action_values", stopped)
+    with pytest.raises(MemoryError):
+        export.build_full(s, avg, out, 400_000, log=lambda *a: None, **args)
+    monkeypatch.setattr(drills, "action_values", real)
+    assert not out.exists() and (tmp_path / "t.npz.parts" / "half1.npz").exists()
+    export.build_full(s, avg, out, 400_000, log=lambda *a: lines.append(" ".join(map(str, a))), **args)
+    assert sum("resuming" in l for l in lines) == 2
+    assert sum("deals in" in l for l in lines) == 2     # only half 2's last two seats ran again
+    assert not (tmp_path / "t.npz.parts").exists()
+    z = np.load(out)
+    for f in z_full.files:
+        if f != "meta":
+            assert np.allclose(z[f], z_full[f], equal_nan=True), f
