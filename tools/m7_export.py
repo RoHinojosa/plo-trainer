@@ -69,7 +69,7 @@ def post_caution(info, bb):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--folder", default=str(BASELINE))
-    ap.add_argument("--out", default="data/trainer-postflop-v1.npz")
+    ap.add_argument("--out", default="data/trainer-postflop-v1-hands.npz")
     ap.add_argument("--deals", type=int, default=100_000_000, help="deals per seat in the value pass")
     ap.add_argument("--pool-deals", type=int, default=2_000_000)
     ap.add_argument("--hands", type=int, default=40_000, help="whole hands kept, flop to showdown")

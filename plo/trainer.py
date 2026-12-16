@@ -1,6 +1,7 @@
 """The trainer: one page, one command, everything stays on this computer.
 
-    .venv/bin/python -m plo.trainer            # Postflop Baseline v1 (data/trainer-postflop-v1.npz); open http://127.0.0.1:8000
+    .venv/bin/python -m plo.trainer            # Postflop Baseline v1, whole hands (data/trainer-postflop-v1-hands.npz); open http://127.0.0.1:8000
+    .venv/bin/python -m plo.trainer --data data/trainer-postflop-v1.npz      # the same solution, one decision per drill
     .venv/bin/python -m plo.trainer --data data/trainer-baseline-v2.npz      # Preflop Baseline v2, preflop spots only
     .venv/bin/python -m plo.trainer --data FILE --db data/history.sqlite --port 8000
 
@@ -25,7 +26,7 @@ from plo.config import DEFAULT_PATH
 from plo.spots import caution
 
 PAGE = Path(__file__).with_name("trainer.html")
-DEFAULT_DATA = "data/trainer-postflop-v1.npz"
+DEFAULT_DATA = "data/trainer-postflop-v1-hands.npz"
 MIN_VISITS = 30          # fewer deals than this behind a hand and its EV is not shown
 PLAYED_ENOUGH = 0.10     # an action the solution plays at least this often is never marked wrong
 POSTFLOP_SHARE = 0.5     # "All spots": how often a postflop drill is dealt, when the file has them

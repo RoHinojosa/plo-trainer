@@ -8,7 +8,7 @@ how many drills are priced in bb, per street, and the spots' noise figures. For 
 (format 3) the drills are the hands' decisions: those on the hand as the solution plays it ("as played"),
 and those reached only after another answer ("other answers").
 
-    .venv/bin/python tools/m7_check.py --data data/trainer-postflop-v1.npz --drills 20
+    .venv/bin/python tools/m7_check.py --data data/trainer-postflop-v1-hands.npz --drills 20
 """
 import argparse
 import json
@@ -49,7 +49,7 @@ def column(street, hand, board, flop, turn, memory):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default="data/trainer-postflop-v1.npz")
+    ap.add_argument("--data", default="data/trainer-postflop-v1-hands.npz")
     ap.add_argument("--folder", default=str(BASELINE))
     ap.add_argument("--drills", type=int, default=20)
     ap.add_argument("--seed", type=int, default=2026)

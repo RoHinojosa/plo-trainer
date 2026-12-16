@@ -249,7 +249,7 @@ function drawTable() {
      ${t.board.length ? `<div class="board">${t.board.map(c => cardHTML(c)).join('')}</div>` : ''}
      <div class="chips3"><span class="chip red"></span><span class="chip black"></span><span class="chip blue"></span></div>
      <div class="pot">Pot ${num(t.pot)}.${facing ? ' ' + facing : ''}</div>
-     <div class="street">${STREET_WORD[t.street] || ''}. Pot limit, ${t.stack} bb stacks${t.board.length ? ', ' + playing + ' players' : ''}.</div>`;
+     <div class="street">${STREET_WORD[t.street] || ''}. Pot limit, ${t.stack} bb stacks${t.board.length && playing > 1 ? ', ' + playing + ' players' : ''}.</div>`;
   $('me').innerHTML =
     `<div class="hand">${t.cards.map(c => cardHTML(c, true)).join('')}</div>
      <div class="plate"><div class="who">You (${me.seat})${hero === btn ? '<span class="dealer">D</span>' : ''}</div>

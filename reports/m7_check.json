@@ -1,448 +1,481 @@
 {
  "summary": {
-  "file_mb": 23.8,
-  "drills": 307081,
-  "postflop_spots": 17755,
+  "file_mb": 48.0,
+  "drills": 894007,
+  "postflop_spots": 17064,
   "preflop_spots": 39,
   "deals_per_seat": 300000000,
   "priced_share": {
-   "flop": 0.912,
-   "turn": 0.924,
-   "river": 0.799,
-   "all drills": 0.894,
-   "preflop hands": 1.0
+   "flop": 0.914,
+   "turn": 0.943,
+   "river": 0.858,
+   "all drills": 0.913,
+   "preflop hands": 1.0,
+   "other answers": 0.682
   },
   "drills_by_street": {
-   "flop": 159895,
-   "turn": 88963,
-   "river": 58223
+   "flop": 149089,
+   "turn": 81534,
+   "river": 50085
   },
   "preflop_noise": {
    "open:UTG": 0.058,
    "open:HJ": 0.063,
    "open:CO": 0.071,
    "open:BTN": 0.082,
-   "open:SB": 0.088,
+   "open:SB": 0.087,
    "vs_open:UTG>HJ": 0.292,
-   "vs_3bet:UTG>HJ": 0.57,
-   "vs_open:UTG>CO": 0.307,
-   "vs_3bet:UTG>CO": 0.576,
-   "vs_open:UTG>BTN": 0.317,
-   "vs_3bet:UTG>BTN": 0.588,
-   "vs_open:UTG>SB": 0.331,
-   "vs_3bet:UTG>SB": 0.548,
-   "vs_open:UTG>BB": 0.323,
-   "vs_3bet:UTG>BB": 0.566,
-   "vs_open:HJ>CO": 0.298,
-   "vs_3bet:HJ>CO": 0.565,
-   "vs_open:HJ>BTN": 0.311,
+   "vs_3bet:UTG>HJ": 0.572,
+   "vs_open:UTG>CO": 0.306,
+   "vs_3bet:UTG>CO": 0.582,
+   "vs_open:UTG>BTN": 0.314,
+   "vs_3bet:UTG>BTN": 0.586,
+   "vs_open:UTG>SB": 0.333,
+   "vs_3bet:UTG>SB": 0.546,
+   "vs_open:UTG>BB": 0.322,
+   "vs_3bet:UTG>BB": 0.567,
+   "vs_open:HJ>CO": 0.295,
+   "vs_3bet:HJ>CO": 0.564,
+   "vs_open:HJ>BTN": 0.312,
    "vs_3bet:HJ>BTN": 0.57,
-   "vs_open:HJ>SB": 0.322,
+   "vs_open:HJ>SB": 0.321,
    "vs_3bet:HJ>SB": 0.53,
-   "vs_open:HJ>BB": 0.318,
-   "vs_3bet:HJ>BB": 0.555,
-   "vs_open:CO>BTN": 0.303,
-   "vs_3bet:CO>BTN": 0.561,
-   "vs_open:CO>SB": 0.323,
+   "vs_open:HJ>BB": 0.317,
+   "vs_3bet:HJ>BB": 0.551,
+   "vs_open:CO>BTN": 0.304,
+   "vs_3bet:CO>BTN": 0.559,
+   "vs_open:CO>SB": 0.321,
    "vs_3bet:CO>SB": 0.523,
-   "vs_open:CO>BB": 0.312,
-   "vs_3bet:CO>BB": 0.548,
-   "vs_open:BTN>SB": 0.313,
-   "vs_3bet:BTN>SB": 0.504,
-   "vs_open:BTN>BB": 0.304,
-   "vs_3bet:BTN>BB": 0.531,
-   "vs_open:SB>BB": 0.268,
-   "vs_3bet:SB>BB": 0.557,
-   "vs_limp:HJ>CO": 0.233,
-   "vs_limp:CO>BTN": 0.218,
-   "vs_limp:BTN>SB": 0.203,
+   "vs_open:CO>BB": 0.311,
+   "vs_3bet:CO>BB": 0.545,
+   "vs_open:BTN>SB": 0.312,
+   "vs_3bet:BTN>SB": 0.508,
+   "vs_open:BTN>BB": 0.305,
+   "vs_3bet:BTN>BB": 0.528,
+   "vs_open:SB>BB": 0.267,
+   "vs_3bet:SB>BB": 0.559,
+   "vs_limp:HJ>CO": 0.232,
+   "vs_limp:CO>BTN": 0.219,
+   "vs_limp:BTN>SB": 0.201,
    "vs_limp:SB>BB": 0.101
   },
   "postflop_noise": {
-   "spots_with_figure": 6999,
-   "median": 0.855,
-   "p90": 2.164
+   "spots_with_figure": 9432,
+   "median": 1.101,
+   "p90": 2.176
   },
   "checked": 20,
-  "mismatches": 0
+  "mismatches": 0,
+  "hands": {
+   "hands": 119995,
+   "out_of_room": 0,
+   "decisions": 894007,
+   "other_answers": 613299,
+   "ends": 1159961,
+   "showdown_share": 0.599,
+   "records_per_hand": 17.1,
+   "end_kinds": 20909
+  }
  },
  "drills": [
   {
-   "drill": 263612,
-   "spot": "You are CO on the flop, 3-way",
-   "history": "Preflop: UTG raises to 3.5, CO calls, BTN calls. Flop: UTG bets 12 (pot), CO calls 12, BTN goes all-in (26.5), UTG calls 14.5",
-   "hand": "Ad Qh Td 9s",
-   "board": "Kc Ts Jh",
+   "drill": 767462,
+   "as_played": true,
+   "spot": "You are BB on the river, heads-up",
+   "history": "Preflop: SB limps, BB checks. Flop: SB checks, BB checks. Turn: SB bets 1 (half pot), BB calls 1. River: SB checks",
+   "hand": "Ad Th 9h 2s",
+   "board": "5h Ts 3c Kd 2d",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Check": 0.988,
+    "Bet 2 (half pot)": 0.012,
+    "Bet 4 (pot)": 0.0
+   },
+   "ev": {
+    "Check": 1.17,
+    "Bet 2 (half pot)": 1.27,
+    "Bet 4 (pot)": 1.23
+   },
+   "deals": 588
+  },
+  {
+   "drill": 583592,
+   "as_played": true,
+   "spot": "You are SB on the flop, 3-way",
+   "history": "Preflop: BTN limps, SB limps, BB checks",
+   "hand": "Qs Th 7s 3d",
+   "board": "Tc 8c Kh",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Check": 0.999,
+    "Bet 3 (pot)": 0.001
+   },
+   "ev": {
+    "Check": -0.78,
+    "Bet 3 (pot)": -2.49
+   },
+   "deals": 1965
+  },
+  {
+   "drill": 629758,
+   "as_played": false,
+   "spot": "You are SB on the river, heads-up",
+   "history": "Preflop: SB limps, BB checks. Flop: SB bets 1 (half pot), BB calls 1. Turn: SB checks, BB checks. River: SB checks, BB bets 4 (pot)",
+   "hand": "Kc Jd 5s 3c",
+   "board": "4s As 9c 8d Ah",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Fold": 1.0,
+    "Call 4": 0.0,
+    "Raise pot (puts in 16)": 0.0
+   },
+   "ev": {
+    "Fold": -2.0,
+    "Call 4": -4.42,
+    "Raise pot (puts in 16)": -2.61
+   },
+   "deals": 1722
+  },
+  {
+   "drill": 761545,
+   "as_played": false,
+   "spot": "You are BB on the turn, heads-up",
+   "history": "Preflop: BTN limps, BB checks. Flop: BB checks, BTN bets 2.5 (pot), BB calls 2.5. Turn: BB checks, BTN bets 7.5 (pot)",
+   "hand": "Js 9c 5h 4d",
+   "board": "Ks 6h 2d 3d",
    "column_ok": true,
    "freq_ok": true,
    "mix": {
     "Fold": 0.0,
-    "Call 14.5": 1.0
+    "Call 7.5": 0.049,
+    "All-in (puts in 26.5)": 0.951
+   },
+   "ev": {
+    "Fold": -3.5,
+    "Call 7.5": 8.34,
+    "All-in (puts in 26.5)": 7.88
+   },
+   "deals": 1756
+  },
+  {
+   "drill": 706722,
+   "as_played": false,
+   "spot": "You are BB on the river, heads-up",
+   "history": "Preflop: BTN limps, BB checks. Flop: BB bets 2.5 (pot), BTN calls 2.5. Turn: BB checks, BTN bets 7.5 (pot), BB calls 7.5",
+   "hand": "9s 5c 3c 2d",
+   "board": "9h 9d 3d Td Jd",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Check": 0.412,
+    "Bet 11.25 (half pot)": 0.532,
+    "All-in (puts in 19)": 0.056
+   },
+   "ev": {
+    "Check": 1.78,
+    "Bet 11.25 (half pot)": 0.85,
+    "All-in (puts in 19)": 0.48
+   },
+   "deals": 107
+  },
+  {
+   "drill": 23617,
+   "as_played": true,
+   "spot": "You are BB on the flop, heads-up",
+   "history": "Preflop: CO limps, BB checks",
+   "hand": "Qh Ts 8d 3c",
+   "board": "6d 4h Tc",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Check": 0.97,
+    "Bet 1.25 (half pot)": 0.024,
+    "Bet 2.5 (pot)": 0.006
+   },
+   "ev": {
+    "Check": -0.79,
+    "Bet 1.25 (half pot)": -0.98,
+    "Bet 2.5 (pot)": -1.27
+   },
+   "deals": 519
+  },
+  {
+   "drill": 266684,
+   "as_played": false,
+   "spot": "You are BB on the river, heads-up",
+   "history": "Preflop: HJ raises to 3.5, BB calls. Flop: BB bets 3.75 (half pot), HJ calls 3.75. Turn: BB checks, HJ bets 7.5 (half pot), BB calls 7.5",
+   "hand": "As Ks Ts 4c",
+   "board": "Ac 7d 6s 7s 8c",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Check": 0.994,
+    "All-in (puts in 15.25)": 0.006
+   },
+   "ev": {
+    "Check": -6.0,
+    "All-in (puts in 15.25)": -2.77
+   },
+   "deals": 102
+  },
+  {
+   "drill": 742966,
+   "as_played": false,
+   "spot": "You are CO on the river, heads-up",
+   "history": "Preflop: CO limps, SB limps, BB checks. Flop: SB checks, BB checks, CO bets 3 (pot), SB raises pot (12), BB folds, CO calls 9. Turn: SB checks, CO checks. River: SB goes all-in (17)",
+   "hand": "Ac Kd 8d 4c",
+   "board": "7h Th Qc 6h Kc",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Fold": 1.0,
+    "Call 17": 0.0
    },
    "ev": null,
-   "deals": 3
+   "deals": 4
   },
   {
-   "drill": 200456,
-   "spot": "You are SB on the river, heads-up",
-   "history": "Preflop: SB raises to 3, BB calls. Flop: SB checks, BB checks. Turn: SB checks, BB checks",
-   "hand": "Ac Ks 9s 4h",
-   "board": "9h Ah 9c 3h 5s",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 0.995,
-    "Bet 3 (half pot)": 0.0,
-    "Bet 6 (pot)": 0.005
-   },
-   "ev": {
-    "Check": 6.68,
-    "Bet 3 (half pot)": 4.77,
-    "Bet 6 (pot)": 6.55
-   },
-   "deals": 36538
-  },
-  {
-   "drill": 216311,
-   "spot": "You are HJ on the turn, 3-way",
-   "history": "Preflop: HJ raises to 3.5, BTN calls, BB calls. Flop: BB checks, HJ checks, BTN checks. Turn: BB checks",
-   "hand": "As Qc Th Tc",
-   "board": "7h 3d 7c Js",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 0.499,
-    "Bet 11 (pot)": 0.501
-   },
-   "ev": {
-    "Check": -2.47,
-    "Bet 11 (pot)": -3.42
-   },
-   "deals": 51
-  },
-  {
-   "drill": 261571,
-   "spot": "You are BTN on the flop, heads-up",
-   "history": "Preflop: HJ limps, BTN raises to 4.5, HJ calls. Flop: HJ bets 5.25 (half pot)",
-   "hand": "As Ah Ad Qh",
-   "board": "8h 7c Jc",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Fold": 0.98,
-    "Call 5.25": 0.018,
-    "All-in (puts in 25.5)": 0.002
-   },
-   "ev": {
-    "Fold": -4.5,
-    "Call 5.25": -5.56,
-    "All-in (puts in 25.5)": -5.88
-   },
-   "deals": 1529
-  },
-  {
-   "drill": 242746,
-   "spot": "You are BB on the flop, heads-up",
-   "history": "Preflop: SB limps, BB checks. Flop: SB bets 1 (half pot)",
-   "hand": "8h 6s 6d 2s",
-   "board": "Jc Tc Kc",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Fold": 0.994,
-    "Call 1": 0.0,
-    "Raise pot (puts in 5)": 0.006
-   },
-   "ev": {
-    "Fold": -1.0,
-    "Call 1": -1.34,
-    "Raise pot (puts in 5)": -1.87
-   },
-   "deals": 201
-  },
-  {
-   "drill": 8111,
-   "spot": "You are CO on the flop, heads-up",
-   "history": "Preflop: CO limps, BTN raises to 4.5, CO calls",
-   "hand": "As Qc 3s 3h",
-   "board": "Kc Qd 8d",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 0.998,
-    "Bet 5.25 (half pot)": 0.001,
-    "Bet 10.5 (pot)": 0.001
-   },
-   "ev": {
-    "Check": -4.76,
-    "Bet 5.25 (half pot)": -7.49,
-    "Bet 10.5 (pot)": -9.6
-   },
-   "deals": 524
-  },
-  {
-   "drill": 91603,
-   "spot": "You are CO on the river, heads-up",
-   "history": "Preflop: CO limps, BTN raises to 4.5, CO calls. Flop: CO checks, BTN checks. Turn: CO bets 10.5 (pot), BTN calls 10.5",
-   "hand": "Kd Qd Js 7c",
-   "board": "Qc 9d Td 9c 2h",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 0.222,
-    "All-in (puts in 15)": 0.778
-   },
-   "ev": {
-    "Check": 9.23,
-    "All-in (puts in 15)": 9.39
-   },
-   "deals": 1270
-  },
-  {
-   "drill": 255195,
-   "spot": "You are BB on the flop, heads-up",
-   "history": "Preflop: HJ limps, BB checks",
-   "hand": "Ad 9h 9c 7h",
-   "board": "3d 2c 3s",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 0.702,
-    "Bet 1.25 (half pot)": 0.291,
-    "Bet 2.5 (pot)": 0.007
-   },
-   "ev": {
-    "Check": -0.89,
-    "Bet 1.25 (half pot)": -0.83,
-    "Bet 2.5 (pot)": -1.06
-   },
-   "deals": 665
-  },
-  {
-   "drill": 113769,
-   "spot": "You are BB on the flop, 3-way",
-   "history": "Preflop: CO limps, SB limps, BB checks. Flop: SB checks",
-   "hand": "As Qd Th 9c",
-   "board": "Ts 2c 6d",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 0.959,
-    "Bet 3 (pot)": 0.041
-   },
-   "ev": {
-    "Check": -0.45,
-    "Bet 3 (pot)": -1.08
-   },
-   "deals": 572
-  },
-  {
-   "drill": 24512,
-   "spot": "You are BB on the flop, 3-way",
-   "history": "Preflop: CO limps, SB limps, BB checks. Flop: SB checks",
-   "hand": "Ac Jc 4d 3c",
-   "board": "7d 5s Qh",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 0.995,
-    "Bet 3 (pot)": 0.005
-   },
-   "ev": {
-    "Check": -0.81,
-    "Bet 3 (pot)": -1.76
-   },
-   "deals": 681
-  },
-  {
-   "drill": 143482,
-   "spot": "You are SB on the river, 3-way",
-   "history": "Preflop: CO limps, SB limps, BB checks. Flop: SB checks, BB checks, CO checks. Turn: SB checks, BB checks, CO checks",
-   "hand": "Kc Qd 9s 5d",
-   "board": "3s 2s Ks 4c As",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 0.126,
-    "Bet 3 (pot)": 0.874
-   },
-   "ev": {
-    "Check": -0.93,
-    "Bet 3 (pot)": -1.08
-   },
-   "deals": 607
-  },
-  {
-   "drill": 54944,
-   "spot": "You are SB on the turn, heads-up",
-   "history": "Preflop: SB raises to 3, BB calls. Flop: SB bets 3 (half pot), BB calls 3",
-   "hand": "Qs Js Tc 9d",
-   "board": "7h 7c 9h As",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 0.835,
-    "Bet 6 (half pot)": 0.165,
-    "Bet 12 (pot)": 0.0
-   },
-   "ev": {
-    "Check": -4.8,
-    "Bet 6 (half pot)": -4.55,
-    "Bet 12 (pot)": -4.85
-   },
-   "deals": 1404
-  },
-  {
-   "drill": 221465,
-   "spot": "You are BB on the flop, heads-up",
-   "history": "Preflop: UTG raises to 3.5, BB calls",
-   "hand": "Jc 9s 3s 3c",
-   "board": "4s 4h Kd",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 1.0,
-    "Bet 3.75 (half pot)": 0.0,
-    "Bet 7.5 (pot)": 0.0
-   },
-   "ev": {
-    "Check": -3.41,
-    "Bet 3.75 (half pot)": -3.66,
-    "Bet 7.5 (pot)": -4.06
-   },
-   "deals": 1254
-  },
-  {
-   "drill": 197584,
-   "spot": "You are BB on the river, heads-up",
-   "history": "Preflop: BTN limps, BB checks. Flop: BB checks, BTN checks. Turn: BB bets 1.25 (half pot), BTN calls 1.25",
-   "hand": "Th Tc 3s 3c",
-   "board": "Ac Jc 9c 5s 4c",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 0.085,
-    "Bet 2.5 (half pot)": 0.913,
-    "Bet 5 (pot)": 0.001
-   },
-   "ev": {
-    "Check": 3.89,
-    "Bet 2.5 (half pot)": 4.01,
-    "Bet 5 (pot)": 4.03
-   },
-   "deals": 1262
-  },
-  {
-   "drill": 108984,
+   "drill": 331225,
+   "as_played": false,
    "spot": "You are BB on the turn, heads-up",
-   "history": "Preflop: SB limps, BB checks. Flop: SB checks, BB checks. Turn: SB checks",
-   "hand": "6c 5s 5h 4c",
-   "board": "Ts Qc 9d 4d",
+   "history": "Preflop: SB raises to 3, BB calls. Flop: SB checks, BB checks. Turn: SB checks",
+   "hand": "9d 8s 8c 4h",
+   "board": "6d 3c 4c Ad",
    "column_ok": true,
    "freq_ok": true,
    "mix": {
-    "Check": 1.0,
-    "Bet 1 (half pot)": 0.0,
-    "Bet 2 (pot)": 0.0
-   },
-   "ev": {
-    "Check": -0.78,
-    "Bet 1 (half pot)": -0.98,
-    "Bet 2 (pot)": -0.87
-   },
-   "deals": 5279
-  },
-  {
-   "drill": 112225,
-   "spot": "You are SB on the river, heads-up",
-   "history": "Preflop: SB limps, BB checks. Flop: SB checks, BB checks. Turn: SB checks, BB bets 2 (pot), SB calls 2",
-   "hand": "9s 9d 8s 7c",
-   "board": "4h 4c 4s Kc Ah",
-   "column_ok": true,
-   "freq_ok": true,
-   "mix": {
-    "Check": 0.936,
-    "Bet 3 (half pot)": 0.064,
+    "Check": 0.997,
+    "Bet 3 (half pot)": 0.003,
     "Bet 6 (pot)": 0.0
    },
    "ev": {
-    "Check": -0.1,
-    "Bet 3 (half pot)": -0.6,
-    "Bet 6 (pot)": -1.59
+    "Check": -1.88,
+    "Bet 3 (half pot)": -2.1,
+    "Bet 6 (pot)": -2.25
    },
-   "deals": 192
+   "deals": 1452
   },
   {
-   "drill": 54461,
-   "spot": "You are BTN on the flop, 3-way",
-   "history": "Preflop: HJ raises to 3.5, BTN calls, BB calls. Flop: BB checks, HJ bets 11 (pot)",
-   "hand": "Kh Jh Ts 4s",
-   "board": "Qs 3h 9d",
+   "drill": 71365,
+   "as_played": true,
+   "spot": "You are BB on the flop, heads-up",
+   "history": "Preflop: UTG raises to 3.5, BB calls. Flop: BB checks, UTG bets 3.75 (half pot)",
+   "hand": "Kh Jh Jc 9c",
+   "board": "Qs 7d Qd",
    "column_ok": true,
    "freq_ok": true,
    "mix": {
-    "Fold": 0.001,
-    "Call 11": 0.88,
-    "All-in (puts in 26.5)": 0.118
+    "Fold": 0.406,
+    "Call 3.75": 0.594,
+    "All-in (puts in 26.5)": 0.0
+   },
+   "ev": {
+    "Fold": -3.5,
+    "Call 3.75": -3.63,
+    "All-in (puts in 26.5)": -6.2
+   },
+   "deals": 543
+  },
+  {
+   "drill": 417734,
+   "as_played": true,
+   "spot": "You are CO on the flop, heads-up",
+   "history": "Preflop: CO raises to 3.5, BB calls. Flop: BB checks",
+   "hand": "Kh Kc 9d 7h",
+   "board": "6s 3s 4c",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Check": 0.495,
+    "Bet 3.75 (half pot)": 0.505,
+    "Bet 7.5 (pot)": 0.0
+   },
+   "ev": {
+    "Check": -0.44,
+    "Bet 3.75 (half pot)": -0.49,
+    "Bet 7.5 (pot)": -1.05
+   },
+   "deals": 2147
+  },
+  {
+   "drill": 159965,
+   "as_played": true,
+   "spot": "You are SB on the turn, heads-up",
+   "history": "Preflop: SB limps, BB checks. Flop: SB checks, BB checks",
+   "hand": "As Ac 8d 6d",
+   "board": "Kd 7h 2h Qs",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Check": 0.873,
+    "Bet 1 (half pot)": 0.0,
+    "Bet 2 (pot)": 0.127
+   },
+   "ev": {
+    "Check": 0.23,
+    "Bet 1 (half pot)": 0.19,
+    "Bet 2 (pot)": 0.24
+   },
+   "deals": 31215
+  },
+  {
+   "drill": 644761,
+   "as_played": false,
+   "spot": "You are BB on the river, heads-up",
+   "history": "Preflop: SB limps, BB checks. Flop: SB checks, BB bets 2 (pot), SB calls 2. Turn: SB checks, BB bets 6 (pot), SB calls 6. River: SB checks",
+   "hand": "Ad Th 9c 3d",
+   "board": "6c 6s 2h 7h 8c",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Check": 0.981,
+    "Bet 9 (half pot)": 0.004,
+    "All-in (puts in 21)": 0.015
+   },
+   "ev": {
+    "Check": 3.54,
+    "Bet 9 (half pot)": 1.22,
+    "All-in (puts in 21)": 0.64
+   },
+   "deals": 179
+  },
+  {
+   "drill": 575242,
+   "as_played": true,
+   "spot": "You are CO on the turn, heads-up",
+   "history": "Preflop: CO limps, SB raises to 4, CO calls. Flop: SB checks, CO checks. Turn: SB bets 4.5 (half pot)",
+   "hand": "Ad Ks 9h 9d",
+   "board": "5h 8c Kc Ac",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Fold": 0.0,
+    "Call 4.5": 0.999,
+    "All-in (puts in 26)": 0.001
+   },
+   "ev": {
+    "Fold": -4.0,
+    "Call 4.5": 0.46,
+    "All-in (puts in 26)": -2.2
+   },
+   "deals": 618
+  },
+  {
+   "drill": 317295,
+   "as_played": true,
+   "spot": "You are UTG on the turn, heads-up",
+   "history": "Preflop: UTG limps, SB limps, BB checks. Flop: SB bets 3 (pot), BB folds, UTG calls 3. Turn: SB checks",
+   "hand": "Kd Qs Jd 9c",
+   "board": "9d Kh As 5s",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Check": 0.98,
+    "Bet 9 (pot)": 0.02
+   },
+   "ev": {
+    "Check": 1.43,
+    "Bet 9 (pot)": 1.91
+   },
+   "deals": 313
+  },
+  {
+   "drill": 326734,
+   "as_played": false,
+   "spot": "You are BB on the river, heads-up",
+   "history": "Preflop: BTN raises to 3.5, BB calls. Flop: BB checks, BTN bets 7.5 (pot), BB calls 7.5. Turn: BB checks, BTN bets 11.25 (half pot), BB calls 11.25. River: BB checks, BTN goes all-in (7.75)",
+   "hand": "Kd 8h 7h 6c",
+   "board": "4h 7c 2d 3d 9h",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Fold": 0.935,
+    "Call 7.75": 0.065
    },
    "ev": null,
-   "deals": 21
+   "deals": 5
   },
   {
-   "drill": 277947,
-   "spot": "You are BB on the flop, 3-way",
-   "history": "Preflop: UTG limps, BTN limps, BB checks",
-   "hand": "Ah Th 8d 5h",
-   "board": "Qh 4d Ks",
+   "drill": 158554,
+   "as_played": false,
+   "spot": "You are BB on the river, heads-up",
+   "history": "Preflop: BTN raises to 3.5, BB calls. Flop: BB checks, BTN checks. Turn: BB bets 3.75 (half pot), BTN calls 3.75",
+   "hand": "As 9c 4s 4c",
+   "board": "7d Jc 5d 5s Jd",
    "column_ok": true,
    "freq_ok": true,
    "mix": {
-    "Check": 1.0,
-    "Bet 3.5 (pot)": 0.0
+    "Check": 0.603,
+    "Bet 7.5 (half pot)": 0.098,
+    "All-in (puts in 22.75)": 0.299
    },
    "ev": {
-    "Check": -1.0,
-    "Bet 3.5 (pot)": -4.47
+    "Check": -7.25,
+    "Bet 7.5 (half pot)": -8.64,
+    "All-in (puts in 22.75)": -8.92
    },
-   "deals": 176
+   "deals": 203
   },
   {
-   "drill": 30237,
-   "spot": "You are BTN on the flop, heads-up",
-   "history": "Preflop: UTG limps, BTN raises to 4.5, UTG calls. Flop: UTG checks",
-   "hand": "Ad Qs Jc 9d",
-   "board": "7h 2s 2h",
+   "drill": 809199,
+   "as_played": false,
+   "spot": "You are BTN on the river, heads-up",
+   "history": "Preflop: UTG limps, BTN raises to 4.5, UTG calls. Flop: UTG checks, BTN checks. Turn: UTG checks, BTN checks. River: UTG checks",
+   "hand": "Ac Kh Jc 2h",
+   "board": "Ts 8h Kd Qd As",
    "column_ok": true,
    "freq_ok": true,
    "mix": {
-    "Check": 0.281,
-    "Bet 5.25 (half pot)": 0.691,
-    "Bet 10.5 (pot)": 0.029
+    "Check": 0.0,
+    "Bet 5.25 (half pot)": 0.001,
+    "Bet 10.5 (pot)": 0.998
    },
    "ev": {
-    "Check": -1.13,
-    "Bet 5.25 (half pot)": -1.29,
-    "Bet 10.5 (pot)": -1.96
+    "Check": 5.65,
+    "Bet 5.25 (half pot)": 6.96,
+    "Bet 10.5 (pot)": 7.92
    },
-   "deals": 475
+   "deals": 115
   },
   {
-   "drill": 196494,
-   "spot": "You are BTN on the flop, heads-up",
-   "history": "Preflop: CO raises to 3.5, BTN raises to 12, CO calls. Flop: CO checks",
-   "hand": "Ad Kh Qh 4c",
-   "board": "3d Ks 6h",
+   "drill": 88029,
+   "as_played": false,
+   "spot": "You are BTN on the turn, 3-way",
+   "history": "Preflop: BTN limps, SB limps, BB checks. Flop: SB checks, BB checks, BTN checks. Turn: SB checks, BB bets 3 (pot)",
+   "hand": "As 9s 9h 7d",
+   "board": "Ad 4s 6d 3s",
    "column_ok": true,
    "freq_ok": true,
    "mix": {
-    "Check": 0.001,
-    "All-in (puts in 18)": 0.999
+    "Fold": 0.021,
+    "Call 3": 0.978,
+    "Raise pot (puts in 12)": 0.001
    },
    "ev": {
-    "Check": 7.16,
-    "All-in (puts in 18)": 10.06
+    "Fold": -1.0,
+    "Call 3": -0.84,
+    "Raise pot (puts in 12)": -1.17
    },
-   "deals": 219
+   "deals": 2774
+  },
+  {
+   "drill": 572076,
+   "as_played": false,
+   "spot": "You are SB on the river, heads-up",
+   "history": "Preflop: SB limps, BB checks. Flop: SB checks, BB bets 2 (pot), SB calls 2. Turn: SB checks, BB checks. River: SB bets 3 (half pot), BB raises pot (15)",
+   "hand": "8s 8h 7c 4s",
+   "board": "Qh Kc 3d 8d 2h",
+   "column_ok": true,
+   "freq_ok": true,
+   "mix": {
+    "Fold": 0.5,
+    "Call 12": 0.5
+   },
+   "ev": null,
+   "deals": 0
   }
  ]
 }

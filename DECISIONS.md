@@ -336,3 +336,13 @@ Steps E1–E4 go on `build/trainer-postflop`. The E5 export run waits for the ow
 ## 2026-12-14: M7 export run at 300M deals per seat
 
 After the dry runs showed that weighting each sample by the hero's own reach prices fewer drills than the plan counted (about 73% at 100M deals per seat, river 55%), the owner chose 300M deals per seat for the export run (about 3 h, about 90% of drills priced, projected).
+
+## 2026-12-15: M7, whole hands in the trainer
+
+The owner asked to play a hand on past its first decision, from the flop to the turn, the river and the showdown, with values at every step. The owner chose option 1, keeping whole hands in the export, over live play, and approved a new 300M-deal value pass. The first export had kept values only for its picked drills.
+
+- **The format.** Hands are kept as they come up in play: each seat's first postflop decision, in proportion to how often it comes up, with at least one hand per first spot. Every answer except folding is followed to the end of the hand, and every decision on the way is priced.
+- **A bug and its guard.** The first full run replayed most hands with cards that had not reached the spot, so its file was not used. The export now refuses to write a file whose replayed hands differ from the sampled ones.
+- **Resuming after a kill.** The second run was killed by the machine running out of memory at 2 h 40 min. The value pass now saves after every seat's pass and resumes. The other projects' shepherds hold heavy jobs during a long export.
+- **Carrying on without stopping.** After approving the re-run, the owner said to carry on without asking at each step. The whole-hand file, `data/trainer-postflop-v1-hands.npz`, became the trainer's default (`make trainer`). The first file stays selectable (`make trainer-drills`).
+

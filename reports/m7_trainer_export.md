@@ -116,4 +116,87 @@ These spots carry their marks from the M6 report:
 ## 8. Not done
 
 - Nothing is pushed or merged.
-- `data/trainer-postflop-v1.npz` is gitignored and lives in the trunk checkout's `data/` folder, like the other solution files.
+- The solution files are gitignored and live in the trunk checkout's `data/` folder, like the other solution files.
+
+## 9. Update 2026-12-15: whole hands, flop to showdown
+
+The owner asked to play a hand on past the first decision, from the flop to the turn, the river and the showdown, with values at every step (option 1: keep whole hands in the export).
+
+**Why a new value pass was needed.** The first export did not keep its full value tables. It recorded values only for the drill columns it had picked, so the new hands needed a fresh 300M-deal pass.
+
+### How a hand is kept
+
+1. **Pick hands as they come up in play.** 2M deals are played with every seat following the solution. Each seat's first postflop decision is a candidate hand: 2,764,143 of them. 119,995 are kept, in proportion to how often each first spot comes up, with at least one hand at each of the 641 first spots.
+2. **Follow every answer.** Each kept hand is dealt again with the same cards. It is then followed through every answer the hero could give except folding, while the other seats play the solution. This records every later decision and every end of the hand, with the real result on the hand's own board and who wins.
+3. **Price every decision.** One value pass, as in section 1, prices every decision column of every hand.
+
+The trainer deals a hand at its first decision. After an answer it shows the verdict, then offers "Play on" to the next street or "See how the hand ends". The end shows the showdown with the other players' cards face up, or the fold, and what you won or lost on the hand.
+
+### A bug found and fixed in the first run
+
+The first 300M-deal run finished at 01:13 but could not be used. In step 1, each deal shuffled the deck left by the deal before it. In step 2, the replay started from a fresh deck. So apart from the first deal of each batch, the replayed cards were not the cards that reached the spot. The betting line and the board were right, but the hero held a random hand. For example, UTG might face the BB's check with a hand the solution never opens.
+
+The frequencies and values were right for the cards shown, and a 2,000-drill check found no mismatch. Only the share of priced drills gave it away: 85% overall and 82% on the flop. In spot after spot with the same drill counts, the old file priced 98–99% and the new one 86–90%.
+
+The small test game in `tests/test_drills.py` resets its deck on every deal, so its replay test passed. Three changes fix it:
+- step 1 now starts every deal from a fresh deck;
+- the replay test also runs the real four-card deal; it failed before the fix;
+- the export stops if any replayed hand differs from the cards that reached its spot.
+
+A short test export confirmed the fix. At the same small value pass, the drills priced as played rose from 20% to 26%, and on the flop from 14% to 21%.
+
+### A run killed for memory, and resuming
+
+The second 300M-deal run was killed at 20:16, 2 h 40 min in. It was under its own 17 GB cap; the whole machine ran out of memory, with swap full. At the time, other projects' test runs were using about 8 GB, a game editor 3.4 GB and in-memory temporary files 4.6 GB.
+
+The value pass now saves its running sums after every seat's pass, next to the output, and a second run resumes from the last finished pass. Each pass has its own seed, so the result is the same up to rounding. A test stops an export partway, resumes it, and checks it against an uninterrupted export. The other two projects' shepherds held their heavy jobs during the third run.
+
+### The run
+
+```
+tools/m7_export.py --deals 300000000 --hands 120000 --out data/trainer-postflop-v1-hands.npz
+```
+
+| | Value |
+|---|---|
+| Time | 180 min |
+| Peak memory | 10.8 GB, under the 17 GB cap |
+| Hands | 119,995 from 641 first spots; none ran out of room |
+| Decisions | 894,007 at 17,064 postflop spots: 280,708 on the hand as the solution plays it, 613,299 reached only after another answer |
+| Ends of hands | 1,159,961 at 20,909 kinds of end, counting every answer followed; 60% of them are showdowns |
+| Values recorded | 1,396,697 columns (640,848 preflop), 3,828,649 action values |
+| File | `data/trainer-postflop-v1-hands.npz`, 48.0 MB |
+
+### Checks
+
+**Against the solution.** 2,000 random decisions, plus the usual 20, were checked by `tools/m7_check.py`. Each one's column and frequencies were worked out from the cards alone. **2,000 of 2,000 match.**
+
+**Priced in bb** (statistical confidence). The drills are the decisions on the hand as the solution plays it, which is the line you are dealt.
+
+| Street | Drills | First file (section 3) | Whole hands |
+|---|---|---|---|
+| Flop | 149,089 | 91.2% | 91.4% |
+| Turn | 81,534 | 92.4% | 94.3% |
+| River | 50,085 | 79.9% | 85.8% |
+| All drills | 280,708 | 89.4% | **91.3%** |
+| Decisions reached only after another answer | 613,299 | | 68.2% |
+
+By depth in the hand, the hand's first decision is priced 93.3% of the time. The second is 91.7%, the third 89.1%, and the fourth or later 81.8%. A decision without bb values still shows the solution's frequencies and is judged on them alone, as in section 3.
+
+**Noise** (statistical confidence). The postflop median is 1.10 bb and the 90th percentile 2.2 bb, over 9,432 spots. The first file showed 0.86 bb over 6,999 spots. The new figure also covers spots reached only after another answer, which come up less often and so have fewer deals behind them. The preflop figures are unchanged.
+
+**In the browser:**
+- *A flop drill*: CO raises, SB calls with Q♦J♠T♣8♠ on T♠9♣8♣. The solution bets half pot 79% of the time. The estimated EV is +9.62 bb for half pot and +9.02 for pot. Answering pot, the CO folds, and the end reads "You win the 16 bb pot: everyone else folds. You are up 4.50 bb on the hand."
+- *A limped pot to the turn*: a 3-way limped pot checks the flop. After "Play on: the turn", the turn card comes with the new moves highlighted.
+- *A river showdown*: the SB, with A♠K♥4♦3♠, checks the river. The BTN's Q♠Q♦7♠3♣ is shown face up and loses to kings full: "You win the 18 bb pot. You are up 9.50 bb on the hand."
+
+**Tests:** the full suite passes, 118 tests. That includes the replay test on the real four-card deal and the resume test.
+
+### The trainer's default
+
+`make trainer` now opens the whole-hand file, `data/trainer-postflop-v1-hands.npz`. The first file, one decision per drill, stays selectable as `make trainer-drills`. The owner said to carry on to here without stopping (2026-12-15).
+
+### Also since section 7
+
+- **The table page.** Each drill is drawn as a 6-max table in the Sim Royale poker room look: seats with their chips, the board, the pot and the betting so far.
+- **The 3-bet flag.** Facing a 3-bet is no longer marked "your last decision in the hand" in full-game files, because there the hand goes on after a call.
