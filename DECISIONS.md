@@ -346,3 +346,6 @@ The owner asked to play a hand on past its first decision, from the flop to the 
 - **Resuming after a kill.** The second run was killed by the machine running out of memory at 2 h 40 min. The value pass now saves after every seat's pass and resumes. The other projects' shepherds hold heavy jobs during a long export.
 - **Carrying on without stopping.** After approving the re-run, the owner said to carry on without asking at each step. The whole-hand file, `data/trainer-postflop-v1-hands.npz`, became the trainer's default (`make trainer`). The first file stays selectable (`make trainer-drills`).
 
+## 2026-12-22: M7 merged; the project pauses
+
+The owner had the trainer pull request (#1, M1–M7) merged into `main` and put the project on pause. The owner will play hands in the trainer first. The next phase starts only when the owner asks, with feedback from playing. While the project is paused, it runs no heavy jobs, so the limit-solvers project can use the machine for the HORSE games.
