@@ -22,6 +22,29 @@ def action_shares(flat, avg, weights, path):
     return share
 
 
+def first_in(s, seats, linear):
+    """First-in raise / limp % per seat and HJ's 3-bet % vs a UTG open, averaging only the nodes needed (cheap
+    enough to log during a solve). `linear`: the batch-weighted average instead of the plain one."""
+    flat, weights = s.flat, classes()[1].astype(np.float64)
+    table = s.strat_lin if linear else s.strat
+
+    def shares(path):
+        node = flat.paths[path]
+        a, n = flat.node_first[node], flat.node_nact[node]
+        block = np.zeros((a + n, flat.n_columns))
+        total = table[a:a + n].sum(axis=0)
+        block[a:a + n] = np.where(total > 0, table[a:a + n] / np.where(total > 0, total, 1.0), 1.0 / n)
+        return action_shares(flat, block, weights, path)
+
+    out = {}
+    for i, seat in enumerate(seats[:-1]):
+        sh = shares(("fold",) * i)
+        out[seat] = [round(100 * sh["raise"], 2), round(100 * sh["call"], 2)]
+    open_label = next(l for l in flat.labels[:4] if l.startswith("raise"))
+    out["HJ 3-bet vs UTG"] = round(100 * shares((open_label,))["raise"], 2)
+    return out
+
+
 def tables(s, seats):
     avg, weights = s.average(), classes()[1].astype(np.float64)
     open_label = next(l for l in s.flat.labels[:4] if l.startswith("raise"))
@@ -40,7 +63,8 @@ def main(folder):
     cfg = config.load()
     s = solver.preflop(cfg)
     meta = s.load(folder)
-    print(f"{folder}: {meta['iterations']:,} deals, seed {meta['seed']}, version {meta['version']} (v0 estimate)")
+    flop = meta.get("provenance", {}).get("flop_value", {}).get("version", "v0")
+    print(f"{folder}: {meta['iterations']:,} deals, seed {meta['seed']}, solver {meta['version']}, flop value {flop}")
     rfi, vs_open = tables(s, cfg.seats)
     print("\nFirst in (everyone folded to the seat): raise %, limp %")
     for seat, sh in rfi.items():

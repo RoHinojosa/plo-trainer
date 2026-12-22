@@ -157,3 +157,195 @@ Full write-up: `reports/check_v2.md`, branch `build/check-v2`. The owner approve
 - **Check v2 is the validation method from now on:** fresh training deals per height of the backward pass, shared random draws between the strategy and the counter-strategy on held-out deals, and a bar of 3 standard errors (instead of 2) before switching to an action the strategy plays under 5% of the time. Baseline v1 re-checked, solution unchanged: held-out gain over six seats **1.85 ± 0.03 bb/100** (old check 1.76 ± 0.16), in-sample 1.90 (old 3.78), rare-branch part within ±0.002 per seat. Coverage unchanged.
 - **Both running averages are float64;** regret stays float32. About 1% slower. Older float32 folders load.
 - **Guards:** non-zero ante or rake is refused; a tree where players reach the flop with unequal money in is refused; the hand-tier file is `data/nut_tiers-400boards-top0.01-seed2026.npy` (same contents as before) and each solve records its checksum.
+
+## 2026-12-11: flop value v0.1 (smooth factor) and Baseline v2
+
+The owner approved step 4 with a change: since new tiers already change the game and need a new baseline, replace the three-step table with a smooth function of nut frequency or percentile, so the baseline does not have to break a second time. Full write-up: `reports/baseline_v2.md`, branch `build/smooth-flop-value`.
+
+- **Factor by nut percentile**, a straight line between four values at percentile 0, 1/3, 2/3, 1: out of position 0.76 / 0.84 / 0.96 / 1.14, in position 0.90 / 1.00 / 1.10 / 1.20. Each third of hands averages exactly the old table, so the guess is unchanged on average. Percentile rather than raw frequency, because the old table was defined by thirds of hands and this keeps it as the anchor. Hand ranking from 100,000 boards (5 minutes once): a different seed moves a hand's factor by 0.004 on average and 0.027 at most, against whole steps of 0.10–0.25 for 41% of hands under the old tiers.
+- **Each solution folder keeps the factors it was solved with** (`flop_factor.npy`, version and checksum in `meta.json`); older folders load as v0. Three values per row in `config.toml` means v0, four means v0.1.
+- **Six-max PLO4 Preflop Baseline v2** (`data/baseline-v2`): 1.80 billion deals in 46 minutes, seed 1002, commit 8fb79b2. Held-out gain over six seats with the sharper check: 1.82 ± 0.03 bb/100 (Baseline v1: 1.85 ± 0.03). First-in frequencies within 0.3 points for UTG to CO; SB limps 42.4% to 38.5%; the weakest hands are played less. Coverage unchanged (BB 82%, BB last decision 3%). Part of the strategy differences may be seed noise: no second signed-regret seed has been run.
+- The 100bb-with-limps memory figure in `reports/check_v2.md` was wrong (26 GB counted regret as float64). Corrected to 21.4 GB, or 12.9 GB without the linear average, at the owner's note.
+
+## 2026-12-11: flop value frozen at v0.1; next is the postflop solver
+
+The owner froze `plo/realization.py` at v0.1 (Baseline v2) permanently. No more tuning of the flop formula, no second seed of v0.1, no more preflop-only baselines. The goal is a 30bb six-max PLO4 solver where postflop values come from solved betting. Baseline v2 stays as the comparison point.
+
+Step 5 (Discounted CFR) so far, branch `build/dcfr`: `--regret dcfr` added (regrets discounted between batches, batch t of the average weighted by t^gamma). On Kuhn and Leduc under sampling it is worse than signed regret with the plain average: NashConv 0.0022 / 0.0041 / 0.0141 (DCFR 1.5 / 0 / 2) against 0.0008 / 0.0027 / 0.0108, and it gets worse with smaller batches (`reports/bench_dcfr.json`). The 30bb comparison at 300M deals (three seeds) is still running.
+
+Postflop architecture proposed in `POSTFLOP_PLAN.md`, waiting for the owner's approval: one game with preflop and postflop solved together by signed-regret sampling; per-street hand groups; 121 kept flop lines (75% of deals); milestones starting with an exact heads-up flop subgame.
+
+## 2026-12-11: postflop plan approved; M1 started
+
+The owner approved `POSTFLOP_PLAN.md`: one game with preflop and postflop solved together; heads-up menu ½ pot and pot with at most 2 raises per street; **3-way pot only with at most 2 raises per street** (changed from 3, since 3-way is most of the postflop tree); 4-way and more checked down in v1; signed-regret sampling for the full game and DCFR only in the M1 exact reference solver. For M2: the turn hand-group table must fit fully in memory (B ≤ 256 in one byte) or be computed during play; a disk-backed table would thrash under random boards, and B = 1,024 needs 2 bytes per entry.
+
+## 2026-12-11: M1 results; memory rule for long jobs
+
+M1 (`reports/m1_subgame.md`): the exact heads-up flop subgame (BTN vs BB, SPR 3.5, three flops, about 1,950 hands per range, 42 boards) is solved to under 0.1% of the pot by full-width DCFR. The sampled engine (signed regret) approaches it: 3.6–3.9% of the pot after 300M deals; DCFR in the sampled engine is worse (7.6–8.1%). Our sampled best-response check never overstates (6 of 6 held-out figures equal the exact gain of the policy found) but finds only 9–21% of the exact best-response gain at this level of card detail. Read every earlier lower bound with that in mind.
+
+Long or memory-heavy jobs run one at a time, each in its own `systemd-run --user` unit with a memory cap. On 2026-12-11 two jobs together (about 27 GB) ran the 30 GB machine out of memory, and the out-of-memory kill stopped the Claude app with them.
+
+## 2026-12-11: DCFR not adopted for the sampled engine
+
+30bb preflop game, 300M deals, three seeds per rule (`reports/dcfr_30bb.md`): held-out gain summed over seats 5.80 ± 0.05 bb/100 with signed regret against 8.46 ± 0.07 with DCFR 1.5 / 0 / 2; UTG still limps 13.0% with DCFR against 11.0%. DCFR leads early and is overtaken by about 100M deals, as on Kuhn, Leduc and the M1 subgame. Signed regret with the plain average stays the production rule; DCFR stays only in the exact reference solver.
+
+## 2026-12-12: M2 results (hand groups)
+
+`reports/m2_groups.md`. On the three M1 games, a counter-strategy that sees every hand wins 3.5–7.7% of the pot against strategies with 256 groups per street, 2.6–6.1% with 1,024 (exact, small game). River groups by strength alone stop at about 100: a river board has only 74–104 distinct showdown strengths. The river is the largest single source of loss (up to 4.7% of the pot alone, monotone flop). Splitting the river's 256 groups into 64 strength × 4 blocker levels (share of the opponent's top 5% of two-card holdings our cards remove) halves the monotone river's loss and brings the totals to 3.3 / 5.3 / 5.6%. The cheap river strength that the full solve can compute during play costs no more than the exact ranking. Turn table at B ≤ 256: 3.2 GB (16,432 four-card boards × 194,580 hands), not 4.4. Recommendation, for the owner: B = 256 per street with the blocker river; next, the river measure's speed during play (68 µs per board) is the main risk for M3.
+
+## 2026-12-12: hand groups fixed; DCFR closed
+
+The owner approved B = 256 per street, with the river as 64 strength levels × 4 blocker levels. Build the flop table first (about 1 hour), then the turn table (3–4 hours), one at a time, then move into M3. For the river's speed in M3: compute a deal's river group only when a walk actually reaches a river decision, and keep it for that deal across both players' walks, before any heavier optimization. DCFR is closed: nothing more is run on it.
+
+## 2026-12-12: M3 results; hand groups need board memory
+
+`reports/m3_line.md`. The heads-up line over every flop runs at 205,000 deals/s (estimated 15,000–40,000) in 7.3 GB. The river group is needed on almost every deal, so computing it only when needed saves nothing on this line; it is computed once per deal for both players. Group numbers now mean the same on every board (second pass over the tables, `plo.tables --shared`); before that fix a group's strategy was shared by unrelated hands on different boards.
+
+The line settles within its own grouped game (sampled check 0.20 bb/100 per seat, lower bound), but played in the M1 games the exact counter-strategy wins 45 / 52 / 63% of the pot at 300M deals, a little worse than at 20M deals. The strategy depends only on the betting and the current street's group, not on the board. On one flop, the exact solver held to the same rule already loses 14–19% of the pot, against 5–7% when each turn and river card keeps its own strategy. M2's figures (3.3–5.6%) gave every board its own strategy and so measured only part of the cost of grouping. No sign of an engine bug (group lookups agree; tables reproduce M2 per card); the engine has not yet been run inside the M1 games to rule one out completely.
+
+Proposed to the owner, not yet decided: M3b, board memory. A flop strategy per exact flop (0.2 GB on this line, with each flop's own 256 groups), turn and river per board texture class chosen by measurement in the exact harness, an engine-in-M1 check, then this line again.
+
+## 2026-12-12: M3b approved; results
+
+The owner approved M3b: the engine-in-M1 bug check first, then exact-harness texture measurements. A scaling constraint: flop memory per exact flop costs about 32.5 GB in the full 121-line game (6,023 flop actions, 12 bytes a cell), more than the 20 GB free, and would starve rare lines of visits. So a scalable option (64–128 flop textures, or a weighted subset of 74–184 flops) is measured beside it.
+
+Results (`reports/m3b.md`):
+
+- **No engine bug.** Inside the M1 games the engine matches the exact solver under the same grouping: 18.5 / 16.0 / 14.1% against 19.3 / 16.8 / 14.2% tied, and 4.9 / 6.7 / 7.4% against 4.8 / 6.6 / 7.2% per card.
+- **Turn and river.** Most of the loss within a flop is on the river. The best affordable memory is 16 turn textures with the river remembering the hand's own turn strength (16 levels): 10.9 / 9.3 / 9.6% in the exact harness, 6.6 GB in the full game.
+- **Flop.**
+  - 128 textures: 38.1 / 42.6 / 33.3%. 64 textures: 39.8 / 41.2 / 36.4%.
+  - Exact flops: 38.6 / 45.2 / 39.4%, no better at 32.5 GB.
+  - Subsets do worse than textures of the same size: 74 flops 44.2 / 46.7 / 38.8%, 184 flops 39.0 / 44.0 / 41.0%.
+- **Yardstick.** These line scores include about 14–18 points from scoring a full-deck strategy in a game with 7 turn cards.
+
+Proposed to the owner, not yet decided: 64 (or 128) flop textures, 16 turn textures and the hand-strength river for M5, at 7.8 (9.0) GB; and a larger yardstick (20-card runout deck) before further tuning.
+
+## 2026-12-12: 20-card yardstick; 128 flop textures
+
+The owner approved the 20-card yardstick with a tight scope: score only the saved 64-texture, 128-texture and single-flop lines (no new solves, no exact solve on the larger game unless very fast), delete the saved `data/m3b-*` solves afterwards, then stop for review before M4 (3-way).
+
+The yardstick: the M1 flops with a 20-card runout deck (380 boards). Hands may hold runout cards, and the exact scorer weights each board by its chance given both hands. It was checked against a brute-force walk and against the 7-card scorer.
+
+Results, exact best response, share of the pot (K♠7♦2♣ / J♥T♥8♣ / 9♠6♠3♠):
+
+| Line | Loss |
+|---|---|
+| 64 textures | 30.9 / 31.1 / 41.4 |
+| 128 textures | 28.6 / 31.6 / 34.5 |
+| That flop only | 17.9 / 16.9 / 19.4 |
+
+The 7-card games had overstated the loss by 5–11 points. **M5 uses 128 flop textures, 16 turn textures, and on the river the hand's own turn strength in 16 levels: 9.0 GB of strategy in the full game.** The exact solve on the 20-card game was skipped (about an hour per flop). The nine saved line solves (4.2 GB) were deleted.
+
+## 2026-12-12: board memory locked; M4 results
+
+The owner locked the board memory for M5: 128 flop textures, 16 turn textures, 16 turn-strength river levels. M4 was approved (BTN open, SB and BB call, pot 10.5, SPR 2.5, pot-only menu, at most 2 raises per street). Memory note from the owner: the full M5 solve will sit near 15.7 GB (9.0 postflop, 3.1 preflop, 3.6 group tables), which is fine for solving; M6 validation must stay within the 20 GB free, for example one seat at a time.
+
+M4 results (`reports/m4_three_way.md`):
+
+- **Exact three-player check.** Kuhn cards (13-card deck) on the real 3-way postflop tree: the seats' exact best responses win 1.42 / 0.54 / 0.41% of the pot together at 1M / 10M / 100M deals. Our sampled check stays below the exact gain for every seat.
+- **The 3-way line at scale.** 206,000 deals a second, 7.3 GB peak, 0.38 GB of strategy. Per-seat check at 300M deals: SB 1.01, BB 1.04, BTN 0.81 bb/100 (lower bounds).
+- **Not measured.** No exact score for the 3-way line on real ranges: an exact three-player scorer grows with the cube of the hand count.
+- **For M5 (estimate).** The line comes up on 2.1% of deals (heads-up BTN vs BB 7.0%). Matching this test's 300M deals for it would take about 14 billion deals in the full game, about 20 hours at 200,000 deals a second.
+
+## 2026-12-13: M5 plan proposed (waiting for the owner)
+
+The owner asked for the M5 plan after M4. `reports/m5_plan.md`, measured with `tools/m5_budget.py` (`reports/m5_budget.json`).
+- Walking Baseline v2's strategy over 2M deals: 112 kept lines (56 heads-up, 56 three-way) hold 75.2% of deals. The other 857 lines hold 1.2%.
+- The kept trees have 4,402 / 15,760 / 35,494 postflop actions. The plan's 141,097 was counted before 3-way pots were capped at 2 raises.
+- Memory with the locked board memory: postflop 4.25 GB, preflop 3.14, group tables 3.4. About 10.8 GB for the solve, against 15.7 assumed.
+- Speed, from each tree timed in the line solver: 17.6 µs of postflop walks plus 1.45 µs of preflop per deal, about 52,000 deals/s. Estimated 35,000–50,000 in the real game.
+- Rare lines get few visits (under 0.4% of deals per seat after line 38), so equal training per line is out of reach (500 billion deals). The trial measures each seat's best response over the whole game instead. A per-line warm start is held in reserve.
+
+Proposed for the owner's decision:
+1. The 1.2% of pots outside the kept lines, including 4-way and larger, keep Baseline v2's frozen flop value. This replaces the nearest-line mapping and the 4-way check-down.
+2. The second (batch-weighted) average is dropped from the full solve, saving 4.9 GB.
+
+
+## 2026-12-13: M5 plan approved
+
+The owner approved the M5 plan as proposed ("Approve as proposed"), with both decisions:
+1. The pots outside the 112 kept lines (1.2% of deals), including 4-way and larger, keep Baseline v2's frozen flop value, flagged as least trusted.
+2. The second (batch-weighted) average is dropped from the full solve.
+
+Steps A (build and test) and B (20M-deal full-size run) go ahead. The 300M-deal trial (step C, estimated 1.7–2.4 h) is asked first.
+
+## 2026-12-13: M5 steps A and B
+
+- The joint game is built (`plo/joint.py`, street-sized tables in `plo/flat.py`, game 5 in the kernel). A seat that folded before a postflop node skips it (its result is fixed). The postflop average is therefore built from the walks of seats still in the hand: the same kind of sampled average as before, now applied to postflop nodes only. Preflop nodes are walked exactly as before.
+- 20M-deal run: 11.0 GB peak; 135,000 deals/s from a cold start (not yet representative: untrained preflop play rarely reaches the big lines).
+- The best-response check keeps only the hero's own tables. For trees with street-sized nodes its coverage summary works node by node, with a binned median sample size (within 12%). The largest seat's check peaks at 11.1 GB.
+
+
+## 2026-12-13: M5 step C approved
+
+The owner approved step C: the 300M-deal trial with checkpoints every 50M, the six-seat best-response check, and the comparison against Baseline v2 at 302M and 1.8B deals, in a 17 GB memory-capped unit. The owner approved deleting `data/m5-smoke` (6.9 GB, the 20M-deal run); deleted.
+
+## 2026-12-13: M5 trial results (waiting for the owner)
+
+`reports/m5_trial.md`. 300M deals in 41 minutes (114,000–130,000 deals/s, 3 times the estimate; 11.0 GB). Held-out best response per seat 0.44–1.55 bb/100, sum 5.60 (lower bound; BB only 52% of decisions priced).
+
+Against Baseline v2 at the same deal count (302M checkpoint):
+- BB calls 25–28% of opens against 59–64%.
+- First-in limps 13–20% against 7–11% (SB aside).
+- Pots outside the kept lines (frozen flop value) take 6.0% of deals against 4.0%. The plan's warning line was 3%.
+
+The trial cannot separate young, uneven postflop training from the frozen value drawing play.
+
+Proposed: continue the same run to 1B deals (about 1.7 h), compare at 600M and 1B, check at 1B. Go on to a 2B-deal full solve only if the limps, the pots outside the kept lines and BB defence move back toward Baseline v2's path.
+
+
+## 2026-12-13: M5 trial continued to 1B deals; check held; flop values measured
+
+The owner approved continuing `data/m5-trial` to 1B deals with comparisons at 600M and 1B. The six-seat check was held until the comparison was read, with this bar for going on to the check and the 2B run: pots outside the kept lines under 3%, limps falling, BB defence recovering. At 1B none was met (3.8%, BTN limp unchanged at 20%, BB calls 31% of BTN opens against Baseline v2's 66%), so the check was not run (`reports/m5_trial.md`, section 6).
+
+The owner then approved measuring real postflop play against the v0.1 formula, the BTN's limp and raise values, and the BB's training counts (`reports/m5_flopev.md`). Real play pays the out-of-position preflop caller 7–20 points of equity less than the formula. The BTN's limp/raise mix is in balance with its own values. So Baseline v2 is not the target for BB defence and limping. Open: whether the BB's limped-pot play, trained at a quarter of the limper's rate, is still weak. Waiting for the owner.
+
+## 2026-12-13: Baseline v2 is not the target for BB defence or limping; BB check at 1B
+
+The owner agreed that Baseline v2 is no longer the target for BB defence or limping, since its formula overpaid the out-of-position caller. The 2B solve is to be judged by the six-seat best-response check and stability between checkpoints, once the BB is shown not to leak heavily in limped pots. The owner approved option 3: the BB's best response at 1B with the limped-pot gain measured on its own. The result is 0.02 ± 0.05 bb/100 for the whole game and 0.018 ± 0.017 for limped pots alone (held out, lower bounds), so no heavy leak is visible (`reports/m5_flopev.md`, section 5). Waiting for the owner's go-ahead for the 2B run.
+
+## 2026-12-13: M6, Postflop Baseline v1 at 2B deals (waiting for the owner)
+
+The owner approved continuing `data/m5-trial` to 2B deals under the 17 GB cap with regular checkpoints, then the six-seat best-response check, then the Postflop Baseline v1 report. Full copies of the tables were kept at 1.0, 1.1, 1.3, 1.5, 1.8 and 2.0B deals (41 GB; `tools/m5.py solve --keep-every`). Results (`reports/postflop_baseline_v1.md`):
+- six-seat held-out gain 0.50 ± 0.10 bb/100 summed, down from 5.60 at 300M (lower bound; UTG to CO still clearly above zero; BB 59% priced);
+- the average strategy moved 5.5 points over the last billion deals (`tools/m6_stability.py`), about 1.5 times Preflop Baseline v2's preflop movement over the same doubling, so the solution has not settled;
+- limps stay (BTN 20.7%, UTG 8.3%), the BB calls 27–33% of opens, and 3.4% of deals still use the frozen flop formula.
+
+## 2026-12-14: Postflop Baseline v1 is the 4B-deal solution
+
+The owner skipped a second seed and postflop trees for the 3.3% of pots outside the kept lines, and approved continuing `data/m5-trial` to 4B deals with the six-seat recheck, under the 17 GB cap. The 4B solution, once checked, is the final 30bb Postflop Baseline v1, to be exported to the trainer. The owner allowed pruning the kept copies to 2B and 4B only; the intermediate copies were measured first, then deleted.
+
+Results at 4B (`reports/postflop_baseline_v1.md`):
+- six-seat held-out gain 0.07 ± 0.09 bb/100 summed (lower bound; UTG 0.10 ± 0.03 the only seat above zero; BB 59% priced);
+- the average moved 4.7 points from 2B to 4B, against 5.5 from 1B to 2B;
+- the SB's limp/raise split and the BB's calls are still trending by 1–2 points; open-raises and the BTN's limps are settled.
+
+The baseline's tables are kept unchanged in `data/m5-trial/checkpoints/0003999974400`. Export to the trainer is the next step, waiting for the owner's review.
+
+## 2026-12-14: M7, Postflop Baseline v1 in the trainer
+
+The owner approved the plan (`reports/trainer_export_plan.md`) with all four of the proposed picks:
+1. the value pass uses 100M deals per seat (about 2 h);
+2. four limped-pot preflop spots are added: the BB facing the SB's limp, and facing one limper from the CO, the BTN and the SB;
+3. postflop drills are dealt as often as they come up in play, with rare spots capped so they still appear;
+4. the trainer opens with Postflop Baseline v1 by default; Baseline v2 stays selectable.
+
+Steps E1–E4 go on `build/trainer-postflop`. The E5 export run waits for the owner's OK.
+
+## 2026-12-14: M7 export run at 300M deals per seat
+
+After the dry runs showed that weighting each sample by the hero's own reach prices fewer drills than the plan counted (about 73% at 100M deals per seat, river 55%), the owner chose 300M deals per seat for the export run (about 3 h, about 90% of drills priced, projected).
+
+## 2026-12-15: M7, whole hands in the trainer
+
+The owner asked to play a hand on past its first decision, from the flop to the turn, the river and the showdown, with values at every step. The owner chose option 1, keeping whole hands in the export, over live play, and approved a new 300M-deal value pass. The first export had kept values only for its picked drills.
+
+- **The format.** Hands are kept as they come up in play: each seat's first postflop decision, in proportion to how often it comes up, with at least one hand per first spot. Every answer except folding is followed to the end of the hand, and every decision on the way is priced.
+- **A bug and its guard.** The first full run replayed most hands with cards that had not reached the spot, so its file was not used. The export now refuses to write a file whose replayed hands differ from the sampled ones.
+- **Resuming after a kill.** The second run was killed by the machine running out of memory at 2 h 40 min. The value pass now saves after every seat's pass and resumes. The other projects' shepherds hold heavy jobs during a long export.
+- **Carrying on without stopping.** After approving the re-run, the owner said to carry on without asking at each step. The whole-hand file, `data/trainer-postflop-v1-hands.npz`, became the trainer's default (`make trainer`). The first file stays selectable (`make trainer-drills`).
+
+## 2026-12-22: M7 merged; the project pauses
+
+The owner had the trainer pull request (#1, M1–M7) merged into `main` and put the project on pause. The owner will play hands in the trainer first. The next phase starts only when the owner asks, with feedback from playing. While the project is paused, it runs no heavy jobs, so the limit-solvers project can use the machine for the HORSE games.

@@ -113,6 +113,6 @@ def test_held_out_check_shares_random_draws_so_playing_like_the_strategy_scores_
     flat = s.flat
     pol = np.full((len(flat.node_nact), flat.n_columns), -1, np.int8)
     out = np.zeros((1, 5))
-    kernel.run_eval(s.game, flat.n_players, flat.tree_arrays(), s.val, s.average(), pol, s.ctab, 0, 1, 20_000,
-                    123, RARE, max_decisions(flat), out)
+    kernel.run_eval(s.game, flat.n_players, flat.tree_arrays(), s.val, s.average().reshape(-1), pol.reshape(-1),
+                    s.ctab, 0, 1, 20_000, 123, RARE, max_decisions(flat), out, flat.node_cbase)
     assert (out == 0).all()

@@ -1,4 +1,4 @@
-.PHONY: install test trainer
+.PHONY: install test trainer trainer-drills trainer-v2
 
 VENV = .venv
 PY = $(VENV)/bin/python
@@ -12,3 +12,9 @@ test:
 
 trainer:
 	$(PY) -m plo.trainer
+
+trainer-drills:
+	$(PY) -m plo.trainer --data data/trainer-postflop-v1.npz
+
+trainer-v2:
+	$(PY) -m plo.trainer --data data/trainer-baseline-v2.npz

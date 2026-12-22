@@ -87,8 +87,9 @@ def leduc_flat():
 
 # ---- exact checks (enumerate every deal) ----
 
-def kuhn_deals(n=2):
-    deals = list(itertools.permutations(range(n + 1), n))
+def kuhn_deals(n=2, cards=None):
+    """Every deal of one card each from n + 1 cards (or `cards` cards), equally likely."""
+    deals = list(itertools.permutations(range(cards or n + 1), n))
     for d in deals:
         yield 1 / len(deals), d, d, d                  # prob, class, class2, showdown strength
 

@@ -17,11 +17,13 @@ from plo.bestresponse import best_response
 from plo.hands import classes
 
 
-def load(folder, linear=False):
+def load(folder, average=None):
+    """`average`: "plain" or "linear"; by default the plain average, or DCFR's own weighted one for a DCFR folder."""
     cfg = config.load()
     s = solver.preflop(cfg)
     meta = s.load(folder)
-    s.linear = linear and (Path(folder) / "strat_lin.npy").exists()
+    average = average or ("linear" if s.dcfr else "plain")
+    s.linear = average == "linear" and (Path(folder) / "strat_lin.npy").exists()
     return cfg, s, meta
 
 
@@ -58,13 +60,14 @@ def main():
     ap.add_argument("--z", type=float, default=2.0)
     ap.add_argument("--z-rare", type=float, default=3.0, help="bar for switching to an action avg plays under 5%%")
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--linear", action="store_true", help="validate the linear-weighted average")
+    ap.add_argument("--average", choices=["plain", "linear"],
+                    help="which average to check; default: plain, or DCFR's own for a DCFR folder")
     ap.add_argument("--seats", default="all")
     ap.add_argument("--plant", choices=["blinds-fold-to-btn"])
     ap.add_argument("--out")
     args = ap.parse_args()
 
-    cfg, s, meta = load(args.folder, args.linear)
+    cfg, s, meta = load(args.folder, args.average)
     avg = s.average()
     seats = range(len(cfg.seats)) if args.seats == "all" else [cfg.seats.index(x) for x in args.seats.split(",")]
     extra = {}
@@ -86,7 +89,7 @@ def main():
               f"{100 * r['coverage']['switched_decision_share']:5.1f}%   rare-branch part {r['rare_branch']['gain']:5.2f}",
               flush=True)
     report = dict(folder=args.folder, solution_deals=meta["iterations"], opts=meta.get("opts", 1),
-                  average="linear" if s.linear else "plain", plant=args.plant, **extra,
+                  average="linear" if s.linear else "plain", dcfr=meta.get("dcfr"), plant=args.plant, **extra,
                   units="bb per 100 hands", results=results)
     if extra:
         print(f"BTN raise first in: strategy {100 * extra['btn_open_avg']:.1f}%, best response "

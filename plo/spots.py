@@ -4,11 +4,19 @@ Three groups, for six seats (UTG HJ CO BTN SB BB):
   open     you are first in: the five seats from UTG to SB (the big blind never opens)
   vs_open  one seat raised and the rest folded to you: opener and you in seat order (15 pairs)
   vs_3bet  you raised, a later seat 3-bet, everyone else folded back to you (15 pairs)
-The brief's 48 spots (6 + 21 + 21) were for seven seats; with six seats this is 5 + 15 + 15 = 35.
+  vs_limp  the seat just before you limped in first and the rest folded: HJ>CO, CO>BTN, BTN>SB, SB>BB
+           (owner, 2026-12-14: Postflop Baseline v1 limps often, the SB 44% of the time)
+The brief's 48 spots (6 + 21 + 21) were for seven seats; with six seats this is 5 + 15 + 15 + 4 = 39.
+
+Two kinds of spot are flagged as least trusted (reports/baseline_v2.md, known limitations): every big blind
+spot, and every "you opened, got 3-bet" spot, which is the last decision of the hand for the opener. The
+best-response check prices these the least.
 """
 from dataclasses import dataclass
 
-GROUPS = {"open": "Opening", "vs_open": "Facing an open", "vs_3bet": "You opened, got 3-bet"}
+GROUPS = {"open": "Opening", "vs_open": "Facing an open", "vs_3bet": "You opened, got 3-bet",
+          "vs_limp": "Facing a limp"}
+LIMPS = (("HJ", "CO"), ("CO", "BTN"), ("BTN", "SB"), ("SB", "BB"))
 
 
 @dataclass(frozen=True)
@@ -23,6 +31,15 @@ class Spot:
     pot: float
     to_call: float
     actions: tuple          # labels offered to the hero
+    caution: str = ""       # why the spot is least trusted, or "" if it is not
+
+
+def caution(group, hero, n_seats, full_game=False):
+    """Why a spot is least trusted, or "" if it is not. In a preflop-only solution facing a 3-bet is the
+    hero's last decision; in a solution of the full game (`full_game`) the hand goes on after a call."""
+    if hero == n_seats - 1:
+        return "big blind spots are the least checked part of the solution"
+    return "your last decision in the hand, the least checked kind" if group == "vs_3bet" and not full_game else ""
 
 
 def _raise_label(flat, path):
@@ -65,7 +82,7 @@ def spots(flat, seats, small_blind=0.5, big_blind=1.0):
         node = flat.paths[path]
         first, k = flat.node_first[node], flat.node_nact[node]
         out.append(Spot(f"{group}:{key}", group, hero, node, path, title, history, pot,
-                        bet - invested[hero], tuple(flat.labels[first:first + k])))
+                        bet - invested[hero], tuple(flat.labels[first:first + k]), caution(group, hero, n)))
 
     for h in range(n - 1):
         add("open", h, ("fold",) * h, seats[h], f"You are {seats[h]}, everyone folds to you")
@@ -77,4 +94,10 @@ def spots(flat, seats, small_blind=0.5, big_blind=1.0):
             add("vs_open", d, path, f"{seats[o]}>{seats[d]}", f"You are {seats[d]}, {seats[o]} raised")
             back = path + (_raise_label(flat, path),) + ("fold",) * (n - 1 - d)
             add("vs_3bet", o, back, f"{seats[o]}>{seats[d]}", f"You are {seats[o]}, you raised and {seats[d]} 3-bet")
+    for limper, hero in LIMPS:
+        if limper in seats and hero in seats:
+            o, d = seats.index(limper), seats.index(hero)
+            path = ("fold",) * o + ("limp",) + ("fold",) * (d - o - 1)
+            if path in flat.paths:
+                add("vs_limp", d, path, f"{limper}>{hero}", f"You are {hero}, {limper} limped")
     return out

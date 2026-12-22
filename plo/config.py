@@ -18,7 +18,7 @@ class Config:
     sb_may_complete: bool
     limps_count_toward_cap: bool
     spr_reference: float
-    realization: tuple          # (out of position row, in position row), each (low, mid, high)
+    realization: tuple          # (out of position row, in position row); see plo/realization.py
 
 
 def load(path=DEFAULT_PATH, **overrides):

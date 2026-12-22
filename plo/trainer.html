@@ -5,84 +5,357 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PLO Trainer</title>
 <style>
-  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --mute:#6b6a63; --line:#dedcd3; --good:#1a7f4b; --bad:#b3261e; --accent:#23527c; --red:#c62828; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#161714; --card:#202220; --ink:#ecebe6; --mute:#9a998f; --line:#34362f; --good:#5fcf8f; --bad:#ff8a80; --accent:#7fb2e5; --red:#ff6b6b; }
+  /* The look follows Sim Royale's poker room table (scripts/ui/app_theme.gd, scripts/ui/vc_theme.gd):
+     dark rim, padded rail with a thin gold line, deep green felt, dark seat plates edged in gold, cream cards. */
+  :root {
+    --bg-deep:#08241a; --bg:#0b2e1b; --rim:#06170d; --rail:#123524; --felt-edge:#0f3a22; --felt-mid:#1a5733;
+    --plate:#0a2616; --gold:#d4af37; --gold-soft:#f1d98a; --gold-deep:#8a6d16; --ink:#f4efe0; --ink-dark:#14210f;
+    --muted:#a9c2b2; --card-face:#f7f3e6; --card-edge:#b9a665; --card-red:#b3261e; --card-black:#1b1b1b;
+    --back:#0e3b22; --good:#7ddc8e; --bad:#ff8a80; --warn:#ffc86b; --green-btn:#1d5c39;
+    --wood:#2b1a10; --wood-light:#4a2f1c; --felt:#14472b;
+    /* the page's faint gold spade pattern (the app's backdrop motif) */
+    --motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cpath d='M30 18c-7 8-14 12-14 19a7 7 0 0 0 12 5l-3 8h10l-3-8a7 7 0 0 0 12-5c0-7-7-11-14-19z' fill='%23d4af37' fill-opacity='.07'/%3E%3Cpath d='M90 78c-7 8-14 12-14 19a7 7 0 0 0 12 5l-3 8h10l-3-8a7 7 0 0 0 12-5c0-7-7-11-14-19z' fill='%23d4af37' fill-opacity='.07'/%3E%3C/svg%3E");
   }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui, sans-serif; }
-  main { max-width:720px; margin:0 auto; padding:16px; }
-  h1 { font-size:20px; margin:0 0 2px; }
-  .note { color:var(--mute); font-size:13px; margin:0 0 14px; }
-  .controls { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; margin-bottom:14px; font-size:14px; }
-  select, input[type=range] { font:inherit; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
-  .title { font-weight:600; }
-  .sub { color:var(--mute); font-size:14px; }
-  .hand { display:flex; gap:8px; margin:14px 0; }
-  .c { min-width:56px; padding:8px 0; text-align:center; font-size:26px; font-weight:600; border:1px solid var(--line); border-radius:8px; background:var(--bg); }
-  .c.r { color:var(--red); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--motif), radial-gradient(ellipse at 50% 30%, var(--felt) 0%, var(--bg) 55%, var(--bg-deep) 100%) fixed;
+         color:var(--ink); font:16px/1.35 "Open Sans", "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif; min-height:100vh; }
+  main { max-width:1040px; margin:0 auto; padding:12px 14px 40px; }
+
+  /* top strip: what you practise, as the room's "Stand up / Games: ..." strip */
+  .strip { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; font-size:14px; color:var(--muted); margin-bottom:10px; }
+  .strip h1 { margin:0; font-size:18px; color:var(--gold-soft); font-weight:700; }
+  .strip select { font:inherit; background:var(--plate); color:var(--ink); border:1px solid var(--gold-deep); border-radius:8px; padding:5px 8px; }
+  .strip input[type=range] { accent-color:var(--gold); vertical-align:middle; }
+  .strip b { color:var(--ink); }
+  .solnote { font-size:12px; color:var(--muted); margin:0 0 10px; }
+
+  /* the table */
+  .table { position:relative; width:100%; aspect-ratio:16/8.6; margin:0 auto; }
+  .table.tall { aspect-ratio:3/4.9; }
+  /* the oval table: gold line, wooden rail, gold inlay, felt with a soft glow */
+  .rim { position:absolute; inset:3% 1%; border-radius:999px; background:var(--gold); padding:3px; box-shadow:0 12px 30px rgba(0,0,0,.5); }
+  .table.tall .rim { border-radius:190px; inset:2% 3%; }
+  .rail { position:absolute; inset:3px; border-radius:inherit;
+          background:radial-gradient(ellipse at 50% 30%, var(--wood-light) 0%, var(--wood) 70%); }
+  .felt { position:absolute; inset:4.2%; border-radius:inherit; border:2px solid var(--gold);
+          background:var(--motif), radial-gradient(ellipse at 50% 45%, var(--felt-mid) 0%, var(--felt) 55%, var(--felt-edge) 100%);
+          box-shadow:inset 0 0 0 6px rgba(0,0,0,.18), inset 0 0 50px rgba(0,0,0,.4); }
+  .table.tall .felt { inset:3.2% 5%; }
+
+  .seat { position:absolute; transform:translate(-50%, -50%); display:flex; flex-direction:column; align-items:center; }
+  .backs { display:flex; gap:3px; margin-bottom:-6px; position:relative; z-index:0; }
+  /* a card back as the app draws it: deep green, gold edge, a checked pattern and a gold medallion with a spade */
+  .back { width:30px; height:42px; border-radius:4px; border:2px solid var(--card-face); outline:1.5px solid var(--gold); outline-offset:-4px;
+          background:radial-gradient(circle at 50% 50%, var(--gold) 0 26%, transparent 27%),
+                     repeating-conic-gradient(#0f3a24 0 25%, #164d30 0 50%) 0 0/6px 6px;
+          display:flex; align-items:center; justify-content:center; color:#0f3a24; font-size:11px; line-height:1; }
+  .plate { position:relative; z-index:1; min-width:132px; padding:4px 14px 5px; border-radius:12px; background:rgba(10,38,22,.94);
+           border:1.5px solid rgba(212,175,55,.65); text-align:center; box-shadow:0 3px 8px rgba(0,0,0,.35); }
+  .plate .who { font-weight:700; font-size:16px; display:flex; align-items:center; justify-content:center; gap:6px; }
+  .plate .chips { color:var(--gold); font-weight:700; font-size:15px; }
+  .plate .said { color:var(--muted); font-size:14px; min-height:18px; }
+  .seat.out { opacity:.45; }
+  .seat.out .backs { visibility:hidden; }
+  .seat.allin .chips { color:var(--warn); }
+  .dealer { width:22px; height:22px; border-radius:50%; background:var(--ink); color:var(--ink-dark); flex:none;
+            font-weight:800; font-size:12px; display:inline-flex; align-items:center; justify-content:center; border:2px solid var(--gold); }
+  .front { position:absolute; transform:translate(-50%, -50%); display:flex; align-items:center; gap:5px;
+           font-weight:700; font-size:14px; color:var(--ink); white-space:nowrap; }
+  /* a chip as the app draws it: gold, a felt-green ring, a soft gold middle, white edge marks */
+  .chip { width:18px; height:18px; border-radius:50%; flex:none; box-shadow:0 2px 2px rgba(0,0,0,.35);
+          background:radial-gradient(circle, var(--gold-soft) 0 33%, var(--felt) 34% 50%, transparent 51%),
+                     repeating-conic-gradient(#fff 0 6deg, var(--gold) 6deg 60deg); }
+  .chip.red { background:radial-gradient(circle, #e9d9d6 0 30%, #8e1d18 31% 50%, transparent 51%), repeating-conic-gradient(#fff 0 8deg, #c0281f 8deg 60deg); }
+  .chip.black { background:radial-gradient(circle, #ddd 0 30%, #111 31% 50%, transparent 51%), repeating-conic-gradient(#fff 0 8deg, #2a2a2a 8deg 60deg); }
+  .chip.blue { background:radial-gradient(circle, #dbe7f5 0 30%, #1d4f8f 31% 50%, transparent 51%), repeating-conic-gradient(#fff 0 8deg, #2f6fbf 8deg 60deg); }
+  .chips3 { display:flex; gap:4px; justify-content:center; } .chips3 .chip { width:26px; height:26px; }
+
+  .middle { position:absolute; left:50%; top:23%; transform:translateX(-50%); width:56%; text-align:center; }
+  .table.tall { margin-top:22px; }
+  .table.tall .middle { top:28%; width:60%; }
+  .table.tall .middle .what { font-size:14px; }
+  .middle .what { color:var(--gold); font-weight:700; font-size:19px; margin-bottom:6px; }
+  .middle .board { display:flex; justify-content:center; gap:5px; }
+  .middle .chips3 { margin-top:8px; }
+  .middle .pot { font-weight:800; font-size:21px; line-height:1.2; margin-top:4px; }
+  .middle .street { color:var(--gold-soft); font-size:15px; margin-top:3px; }
+
+  /* a card face: cream, gold-brown edge, the rank large on top and the suit large under it */
+  .card { width:50px; height:70px; border-radius:6px; background:var(--card-face); border:2px solid var(--card-edge);
+          color:var(--card-black); display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:4px;
+          line-height:.95; font-weight:800; box-shadow:0 3px 0 rgba(0,0,0,.25), 0 4px 8px rgba(0,0,0,.3); letter-spacing:-1px; }
+  .card .r { font-size:31px; } .card .s { font-size:27px; margin-top:2px; }
+  .card.red { color:var(--card-red); }
+  .card.big { width:70px; height:98px; } .card.big .r { font-size:44px; } .card.big .s { font-size:38px; }
+  .card.small { width:30px; height:42px; border-radius:4px; padding-top:2px; border-width:1.5px; }
+  .card.small .r { font-size:18px; } .card.small .s { font-size:15px; margin-top:0; }
+  .shown { display:flex; gap:2px; margin-bottom:-6px; position:relative; z-index:0; }
+  .seat.won .plate { border-color:var(--gold); border-width:2.5px; box-shadow:0 0 14px rgba(212,175,55,.55); }
+  .seat.won .said { color:var(--gold-soft); font-weight:700; }
+
+  .me { position:absolute; left:50%; bottom:2.5%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .me .hand { display:flex; gap:5px; }
+  .me .plate { border-color:var(--gold); border-width:2.5px; min-width:250px; color:var(--gold); font-weight:700; font-size:17px; }
+  .me .plate .who { color:var(--gold); font-size:17px; }
+
+  /* below the table: the betting so far (the room's message box) and the choices */
+  .bottom { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.25fr); gap:12px; margin-top:8px; align-items:start; }
+  .messages { background:rgba(1,18,10,.92); border:1.5px solid rgba(212,175,55,.35); border-radius:14px; padding:9px 14px; font-size:15px; }
+  .messages .line { margin:1px 0; } .messages .line b { color:var(--gold-soft); font-weight:600; }
+  .messages .new { color:var(--gold-soft); font-weight:700; }
+  .messages .bcards { color:var(--ink); font-weight:700; }
+  .messages .bcards .red { color:#ff8f86; }
+  .outcome { flex:1 1 100%; background:rgba(1,18,10,.92); border:2px solid var(--gold); border-radius:14px; padding:12px 16px; }
+  .outcome .head { font-weight:800; font-size:19px; color:var(--gold-soft); margin-bottom:4px; }
+  .choices .outcome button.next { flex:none; min-height:0; font-size:17px; padding:11px 30px;
+                                  background:linear-gradient(#e2c04c, var(--gold)); color:var(--ink-dark); border-color:var(--gold-soft); }
+  .playon { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .next.quiet { background:linear-gradient(#123a25, var(--plate)); color:var(--ink); border-color:rgba(212,175,55,.55); }
+  .messages .note { color:var(--muted); font-size:12px; margin-top:6px; }
+  .messages .caution { color:var(--warn); font-size:12px; margin-top:4px; }
   .choices { display:flex; flex-wrap:wrap; gap:8px; }
-  button { font:inherit; padding:10px 16px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:8px; cursor:pointer; }
-  button.alt { background:transparent; color:var(--accent); }
-  button:disabled { opacity:.45; cursor:default; }
-  .verdict { font-weight:600; margin:0 0 8px; }
+  /* the room's buttons: big pills with a deeper bottom edge; gold for Check / Call, green for bets and raises */
+  .choices button { flex:1 1 150px; min-height:58px; font:inherit; font-weight:700; font-size:17px; border-radius:999px; cursor:pointer;
+                    border:2px solid rgba(212,175,55,.55); background:linear-gradient(#24683f, var(--green-btn)); color:var(--ink);
+                    padding:6px 14px; box-shadow:0 5px 0 var(--gold-deep), 0 7px 10px rgba(0,0,0,.35); position:relative; overflow:hidden; }
+  .choices button.main { background:linear-gradient(#e2c04c, var(--gold)); color:var(--ink-dark); border-color:var(--gold-soft); }
+  .choices button.fold { background:linear-gradient(#123a25, var(--plate)); color:var(--ink); }
+  .choices button:disabled { cursor:default; }
+  .choices button.mine { outline:3px solid var(--ink); outline-offset:2px; }
+  .choices button .freq { display:block; font-size:12px; font-weight:600; opacity:.9; margin-top:2px; }
+  .choices button .bar { position:absolute; left:0; bottom:0; height:5px; background:var(--gold-soft); }
+  .choices button.main .bar { background:var(--felt); }
+  kbd { font-size:11px; opacity:.65; font-weight:600; margin-left:4px; }
+
+  .panel { background:rgba(1,18,10,.92); border:1.5px solid rgba(212,175,55,.35); border-radius:14px; padding:12px 16px; margin-top:14px; }
+  .verdict { font-weight:800; font-size:18px; margin:0 0 6px; }
   .verdict.good { color:var(--good); } .verdict.bad { color:var(--bad); }
-  table { border-collapse:collapse; width:100%; font-size:14px; margin:8px 0; }
-  th, td { text-align:left; padding:4px 8px 4px 0; border-bottom:1px solid var(--line); }
-  td.n, th.n { text-align:right; }
-  tr.best td { font-weight:600; } tr.mine td:first-child::after { content:" \2190 you"; color:var(--accent); font-weight:400; }
-  ul { margin:6px 0 0; padding-left:18px; } li { margin:2px 0; }
-  kbd { border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:12px; color:var(--mute); }
+  .sub { color:var(--muted); font-size:13px; margin-top:4px; }
+  table.mix { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+  table.mix th, table.mix td { text-align:left; padding:4px 8px 4px 0; border-bottom:1px solid rgba(212,175,55,.2); }
+  table.mix td.n, table.mix th.n { text-align:right; }
+  table.mix tr.best td { color:var(--gold-soft); font-weight:700; }
+  table.mix tr.mine td:first-child::after { content:" \2190 you"; color:var(--ink); font-weight:400; }
+  .next { margin-top:10px; font:inherit; font-weight:700; font-size:17px; padding:11px 30px; border-radius:999px; cursor:pointer;
+          background:linear-gradient(#e2c04c, var(--gold)); color:var(--ink-dark); border:2px solid var(--gold-soft); box-shadow:0 5px 0 var(--gold-deep); }
+  .panel .title { font-weight:700; color:var(--gold-soft); }
+  ul { margin:6px 0 0; padding-left:18px; } li { margin:2px 0; font-size:14px; }
+
+  @media (max-width:720px) {
+    .bottom { grid-template-columns:1fr; }
+    .plate { min-width:86px; padding:3px 6px; } .plate .who { font-size:13px; gap:4px; } .plate .chips, .plate .said { font-size:12px; }
+    .plate .said { min-height:15px; }
+    .back { width:18px; height:26px; outline-offset:-3px; } .backs { gap:2px; margin-bottom:-4px; }
+    .dealer { width:17px; height:17px; font-size:10px; }
+    .card { width:36px; height:52px; } .card .r { font-size:22px; } .card .s { font-size:19px; }
+    .card.big { width:58px; height:82px; } .card.big .r { font-size:36px; } .card.big .s { font-size:31px; }
+    .card.small { width:19px; height:27px; } .card.small .r { font-size:12px; } .card.small .s { font-size:10px; }
+    .middle .what { font-size:15px; } .middle .pot { font-size:16px; } .middle .street { font-size:13px; }
+    .chips3 .chip { width:20px; height:20px; }
+    .me .plate { min-width:170px; font-size:15px; } .me .plate .who { font-size:15px; }
+    kbd { display:none; }                      /* no key hints on a phone */
+  }
 </style>
 </head>
 <body>
 <main>
-  <h1>PLO Trainer</h1>
-  <p class="note" id="note">Loading...</p>
-
-  <div class="controls">
+  <div class="strip">
+    <h1>PLO Trainer</h1>
     <label>Practise <select id="group">
       <option value="all">All spots</option>
-      <option value="open">Opening (everyone folds to you)</option>
-      <option value="vs_open">Facing an open</option>
-      <option value="vs_3bet">You opened and got 3-bet</option>
+      <option value="preflop">Preflop: all</option>
+      <option value="open">Preflop: opening (everyone folds to you)</option>
+      <option value="vs_open">Preflop: facing an open</option>
+      <option value="vs_3bet">Preflop: you opened and got 3-bet</option>
+      <option value="vs_limp">Preflop: facing a limp</option>
+      <option value="postflop" class="post">Postflop: all streets</option>
+      <option value="flop" class="post">Flop</option>
+      <option value="turn" class="post">Turn</option>
+      <option value="river" class="post">River</option>
     </select></label>
     <label><input type="checkbox" id="focus"> More of what I get wrong</label>
     <label>Allow a mistake of up to <b id="allowShow"></b> bb <input type="range" id="allow" min="0" max="0.5" step="0.01"></label>
   </div>
+  <p class="solnote" id="note">Loading...</p>
 
-  <div class="card" id="spot"></div>
-  <div class="card" id="feedback" hidden></div>
-  <div class="card" id="stats"></div>
+  <div class="table" id="table">
+    <div class="rim"><div class="rail"></div><div class="felt"></div></div>
+    <div id="seats"></div>
+    <div class="middle" id="middle"></div>
+    <div class="me" id="me"></div>
+  </div>
+
+  <div class="bottom">
+    <div class="messages" id="messages"></div>
+    <div class="choices" id="choices"></div>
+  </div>
+  <div class="panel" id="feedback" hidden></div>
+  <div class="panel" id="stats"></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 let current = null, answered = false;
 
-const suitClass = c => (c[1] === 'd' || c[1] === 'h') ? 'c r' : 'c';
 const SYMBOL = {c:'♣', d:'♦', h:'♥', s:'♠'};
+const STREET_WORD = {preflop:'Before the flop', flop:'The flop', turn:'The turn', river:'The river'};
 const fmt = x => x.toFixed(2);
+const num = x => +(+x).toFixed(2);
+const cardHTML = (c, size) => `<div class="card${size ? ' ' + (size === true ? 'big' : size) : ''}${'dh'.includes(c[1]) ? ' red' : ''}">` +
+  `<span class="r">${c[0] === 'T' ? '10' : c[0]}</span><span class="s">${SYMBOL[c[1]]}</span></div>`;
+
+// Where each seat sits, counted clockwise from you (you are always at the bottom): [x %, y %] of the table box.
+const SPOTS = {
+  wide: {seat: [null, [12, 70], [13, 29], [50, 10], [87, 29], [88, 70]], front: [[64, 66], [27, 62], [28, 38], [63, 17], [72, 38], [73, 62]],
+},
+  tall: {seat: [null, [14, 64], [14, 22], [50, 8], [86, 22], [86, 64]], front: [[82, 74], [33, 64], [33, 22], [66, 7], [67, 22], [67, 64]]},
+};
+
+function layout() { $('table').classList.toggle('tall', window.innerWidth < 720); }
+window.addEventListener('resize', () => { layout(); if (current) drawTable(); });
+
+function drawTable() {
+  const t = current, rows = t.table || [], n = rows.length, hero = t.hero;
+  const where = SPOTS[$('table').classList.contains('tall') ? 'tall' : 'wide'];
+  const btn = rows.findIndex(r => r.seat === 'BTN');
+  let html = '';
+  const shown = t.shown || {}, won = t.winners || [];
+  rows.forEach((r, s) => {
+    const rel = (s - hero + n) % n;
+    const wins = won.includes(s);
+    const cls = 'seat' + (r.out ? ' out' : '') + (r.left <= 0 && !r.out ? ' allin' : '') + (wins ? ' won' : '');
+    if (rel !== 0) {
+      const [x, y] = where.seat[rel];
+      const cards = shown[s] ? `<div class="shown">${shown[s].map(c => cardHTML(c, 'small')).join('')}</div>`
+                             : `<div class="backs">${'<div class="back">♠</div>'.repeat(4)}</div>`;
+      const said = wins ? (won.length > 1 ? 'Splits the pot' : 'Wins the pot') : (r.said || '&nbsp;');
+      html += `<div class="${cls}" style="left:${x}%;top:${y}%">
+        ${cards}
+        <div class="plate"><div class="who">${r.seat}${s === btn ? '<span class="dealer">D</span>' : ''}</div>
+          <div class="chips">${r.left <= 0 && !r.out ? 'All-in' : num(r.left) + ' bb'}</div>
+          <div class="said">${said}</div></div></div>`;
+    }
+    if (r.front > 0 && t.kind !== 'end') {          // at the end of a hand everything is in the pot
+      const [x, y] = where.front[rel];
+      html += `<div class="front" style="left:${x}%;top:${y}%"><span class="chip"></span>${num(r.front)}</div>`;
+    }
+  });
+  $('seats').innerHTML = html;
+
+  const me = rows[hero] || {seat: '', left: t.stack};
+  const playing = rows.filter(r => !r.out).length;
+  const facing = t.kind === 'end' ? '' : t.to_call > 0 ? `${num(t.to_call)} to call.` : 'Nothing to call.';
+  $('middle').innerHTML =
+    `<div class="what">${t.title}</div>
+     ${t.board.length ? `<div class="board">${t.board.map(c => cardHTML(c)).join('')}</div>` : ''}
+     <div class="chips3"><span class="chip red"></span><span class="chip black"></span><span class="chip blue"></span></div>
+     <div class="pot">Pot ${num(t.pot)}.${facing ? ' ' + facing : ''}</div>
+     <div class="street">${STREET_WORD[t.street] || ''}. Pot limit, ${t.stack} bb stacks${t.board.length && playing > 1 ? ', ' + playing + ' players' : ''}.</div>`;
+  $('me').innerHTML =
+    `<div class="hand">${t.cards.map(c => cardHTML(c, true)).join('')}</div>
+     <div class="plate"><div class="who">You (${me.seat})${hero === btn ? '<span class="dealer">D</span>' : ''}</div>
+       <div>${num(me.left)} bb behind. ${t.kind === 'end' ? (won.includes(hero) ? (won.length > 1 ? 'You split the pot' : 'You win the pot') : 'You lose') : 'Your turn'}</div></div>`;
+}
+
+const SHORT = c => `<span class="${'dh'.includes(c[1]) ? 'red' : ''}">${c[0] === 'T' ? '10' : c[0]}${SYMBOL[c[1]]}</span>`;
+const CARDS_AT = {flop: [0, 3], turn: [3, 4], river: [4, 5]};
+
+function drawMessages() {
+  const t = current;
+  if (t.lines) {                                   // a postflop hand: street by street, new moves picked out
+    let k = 0;
+    const from = t.newFrom ?? Infinity;
+    const out = [`<div class="line"><b>Preflop:</b> ${t.preflop}.</div>`];
+    const streets = t.lines.map(l => l.street);
+    if (!streets.includes(t.street) && t.street !== 'preflop' && t.kind !== 'end') streets.push(t.street);
+    for (const st of streets) {
+      const l = t.lines.find(x => x.street === st) || {acts: []};
+      const [a, b] = CARDS_AT[st];
+      const cards = t.board.length >= b ? ` <span class="bcards">${t.board.slice(a, b).map(SHORT).join(' ')}</span>` : '';
+      const acts = l.acts.map(x => k++ >= from ? `<span class="new">${x}</span>` : x);
+      out.push(`<div class="line"><b>${st[0].toUpperCase() + st.slice(1)}${cards}${acts.length ? ':' : ''}</b> ${acts.length ? acts.join(', ') + '.' : ''}</div>`);
+    }
+    if (t.kind === 'end' && t.board.length === 5 && !streets.includes('river')) {
+      if (!streets.includes('turn')) out.push(`<div class="line"><b>Turn <span class="bcards">${SHORT(t.board[3])}</span></b></div>`);
+      out.push(`<div class="line"><b>River <span class="bcards">${SHORT(t.board[4])}</span></b></div>`);
+    }
+    $('messages').innerHTML = out.join('') +
+      (t.note ? `<div class="note">${t.note}.</div>` : '') +
+      (t.caution ? `<div class="caution">Least trusted spot: ${t.caution}.</div>` : '');
+    return;
+  }
+  const lines = t.history.split(/\. (?=(?:Flop|Turn|River):)/).map(l => {
+    const m = l.match(/^(Preflop|Flop|Turn|River): (.*)$/);
+    return m ? `<div class="line"><b>${m[1]}:</b> ${m[2]}.</div>` : `<div class="line"><b>Preflop:</b> ${l}.</div>`;
+  });
+  $('messages').innerHTML = lines.join('') +
+    (t.note ? `<div class="note">${t.note}.</div>` : '') +
+    (t.caution ? `<div class="caution">Least trusted spot: ${t.caution}.</div>` : '');
+}
+
+function buttonKind(text) {
+  const w = text.toLowerCase();
+  if (w.startsWith('fold')) return 'fold';
+  if (w.startsWith('check') || w.startsWith('call') || w.startsWith('limp')) return 'main';
+  return '';
+}
+
+function drawChoices() {
+  $('choices').innerHTML = current.choices.map(c =>
+    `<button class="${buttonKind(c.text)}" data-i="${c.index}">${c.text}<kbd>${c.index + 1}</kbd></button>`).join('');
+  document.querySelectorAll('.choices button').forEach(b => b.onclick = () => answer(+b.dataset.i));
+}
 
 async function getJSON(url, options) { const r = await fetch(url, options); return r.json(); }
 
+let following = null;                              // what happens next in this hand, once answered
+
 async function deal() {
   const q = 'group=' + $('group').value + '&focus=' + ($('focus').checked ? 1 : 0);
-  current = await getJSON('/deal?' + q); answered = false;
+  current = await getJSON('/deal?' + q); answered = false; following = null;
   $('feedback').hidden = true;
-  $('spot').innerHTML =
-    `<div class="title">${current.title}</div>
-     <div class="sub">${current.history}. Pot ${current.pot}, ${current.to_call > 0 ? current.to_call + ' to call' : 'nothing to call'}, stacks ${current.stack} bb.</div>
-     <div class="hand">${current.cards.map(c => `<div class="${suitClass(c)}">${c[0] === 'T' ? '10' : c[0]}${SYMBOL[c[1]]}</div>`).join('')}</div>
-     <div class="choices">${current.choices.map(c => `<button data-i="${c.index}">${c.text} <kbd>${c.index + 1}</kbd></button>`).join('')}</div>`;
-  document.querySelectorAll('.choices button').forEach(b => b.onclick = () => answer(+b.dataset.i));
+  drawTable(); drawMessages(); drawChoices();
+}
+
+const acts = t => (t.lines || []).reduce((k, l) => k + l.acts.length, 0);
+
+function playOn() {
+  const next = following, before = acts(current);
+  if (!next || !['decision', 'end'].includes(next.kind)) return deal();
+  next.newFrom = before;                           // everything said since your last decision
+  current = next; following = null; answered = next.kind === 'end';
+  $('feedback').hidden = true;
+  drawTable(); drawMessages();
+  if (next.kind === 'decision') return drawChoices();
+  $('choices').innerHTML = `<div class="outcome"><div class="head">${next.title}</div><div>${next.text}</div>
+    <button class="next" id="next">Next hand <kbd>Enter</kbd></button></div>`;
+  $('next').onclick = deal; $('next').focus();
+}
+
+function nextButtons(v) {
+  const n = v.next;
+  if (!n) return `<button class="next" id="next">Next hand <kbd>Enter</kbd></button>`;
+  if (n.kind === 'decision' || n.kind === 'end') {
+    const what = n.kind === 'end' ? 'See how the hand ends' : n.street === current.street ? 'Play on' : `Play on: the ${n.street}`;
+    return `<div class="playon"><button class="next" id="next">${what} ▸ <kbd>Enter</kbd></button>
+      <button class="next quiet" id="fresh">New hand</button></div>`;
+  }
+  return `<div class="sub" style="margin-top:8px">${n.text}</div><button class="next" id="next">Next hand <kbd>Enter</kbd></button>`;
 }
 
 async function answer(i) {
   if (answered) return; answered = true;
-  document.querySelectorAll('.choices button').forEach(b => b.disabled = true);
+  const buttons = [...document.querySelectorAll('.choices button')];
+  buttons.forEach(b => b.disabled = true);
   const v = await getJSON('/answer', {method: 'POST', body: JSON.stringify({
-    spot: current.spot, cls: current.cls, choice: i, cards: current.cards, allowance: +$('allow').value})});
+    spot: current.spot, cls: current.cls, choice: i, cards: current.cards, board: current.board,
+    suits: current.suits, allowance: +$('allow').value})});
+  following = v.next || null;
+  buttons.forEach((b, j) => {                       // the solution's mix, on the buttons themselves
+    const a = v.actions[j];
+    b.insertAdjacentHTML('beforeend', `<span class="freq">plays ${(a.freq * 100).toFixed(0)}%${a.ev === null ? '' : ' · ' + (a.ev >= 0 ? '+' : '') + fmt(a.ev) + ' bb'}</span>` +
+      `<span class="bar" style="width:${(a.freq * 100).toFixed(0)}%"></span>`);
+    if (j === i) b.classList.add('mine');
+  });
   const rows = v.actions.map((a, j) => `<tr class="${j === v.best ? 'best' : ''} ${j === i ? 'mine' : ''}">
       <td>${a.label}</td><td class="n">${(a.freq * 100).toFixed(0)}%</td><td class="n">${a.ev === null ? '-' : (a.ev >= 0 ? '+' : '') + fmt(a.ev)}</td></tr>`).join('');
   const verdict = v.correct
@@ -91,17 +364,20 @@ async function answer(i) {
   $('feedback').hidden = false;
   $('feedback').innerHTML =
     `<p class="verdict ${v.correct ? 'good' : 'bad'}">${verdict}</p>
-     <table><tr><th>Action</th><th class="n">Solution plays</th><th class="n">EV (bb)</th></tr>${rows}</table>
+     <table class="mix"><tr><th>Action</th><th class="n">Solution plays</th><th class="n">EV (bb)</th></tr>${rows}</table>
      <div class="sub">${v.why}</div>
-     <div class="sub">EV figures for this spot are good to about ±${v.ev_se === null ? '?' : fmt(v.ev_se)} bb. Values are a v0 estimate.</div>
-     <p><button id="next">Next hand <kbd>Enter</kbd></button></p>`;
-  $('next').onclick = deal; $('next').focus();
+     <div class="sub">"Solution plays" is approximated game theory. EV is estimated EV, good to about ±${v.ev_se === null ? '?' : fmt(v.ev_se)} bb for this spot (statistical confidence).${v.caution ? ' Least trusted spot: ' + v.caution + '.' : ''}</div>
+     ${nextButtons(v)}`;
+  $('next').onclick = following && ['decision', 'end'].includes(following.kind) ? playOn : deal;
+  if ($('fresh')) $('fresh').onclick = deal;
+  $('next').focus();
   loadStats();
 }
 
 async function loadStats() {
   const s = await getJSON('/stats');
   $('note').textContent = s.note;
+  if (!s.postflop) document.querySelectorAll('option.post').forEach(o => o.remove());
   if (!$('allow').dataset.set) { $('allow').value = s.allowance; $('allow').dataset.set = 1; $('allowShow').textContent = (+$('allow').value).toFixed(2); }
   const t = s.totals, pct = t.hands ? (100 * t.correct / t.hands).toFixed(0) + '%' : '-';
   $('stats').innerHTML =
@@ -116,9 +392,10 @@ $('allow').oninput = () => $('allowShow').textContent = (+$('allow').value).toFi
 $('group').onchange = $('focus').onchange = deal;
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
-  if (e.key === 'Enter' && answered) { e.preventDefault(); deal(); }
+  if (e.key === 'Enter' && answered) { e.preventDefault(); following ? playOn() : deal(); }
   else if (!answered && current && /^[1-9]$/.test(e.key) && +e.key <= current.choices.length) answer(+e.key - 1);
 });
+layout();
 loadStats().then(deal);
 </script>
 </body>

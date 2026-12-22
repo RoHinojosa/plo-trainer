@@ -153,3 +153,33 @@ def test_averages_are_kept_in_float64_and_older_float32_folders_load_into_float6
     t.load(tmp_path)
     assert t.strat.dtype == t.strat_lin.dtype == np.float64
     np.testing.assert_allclose(t.average(), s.average(), atol=1e-6)
+
+
+def test_discount_scales_positive_and_negative_regrets_separately():
+    r = np.array([[2.0, -4.0, 0.0]], np.float32)
+    kernel.discount(r.reshape(-1), 0.5, 0.25)
+    np.testing.assert_array_equal(r, [[1.0, -1.0, 0.0]])
+
+
+@pytest.mark.parametrize("game, target, tol, gap", [("kuhn", smallgames.KUHN_VALUE, 0.003, 0.01),
+                                                   ("leduc", smallgames.LEDUC_VALUE, 0.005, 0.05)])
+def test_discounted_cfr_solves_kuhn_and_leduc(game, target, tol, gap):
+    flat, code, deals = ((smallgames.kuhn_flat(), kernel.KUHN, smallgames.kuhn_deals) if game == "kuhn"
+                         else (smallgames.leduc_flat(), kernel.LEDUC, smallgames.leduc_deals))
+    s = small_game(flat, code, seed=3)
+    s.dcfr, s.linear = (1.5, 0.0, 2.0), True
+    for _ in range(100):
+        s.run(10_000 if game == "kuhn" else 40_000, chunks=1)
+    assert smallgames.exact_value(flat, averaged(s), deals) == pytest.approx(target, abs=tol)
+    assert max(smallgames.best_response_gain(flat, averaged(s), deals, p) for p in (0, 1)) < gap
+
+
+def test_a_saved_dcfr_folder_resumes_with_its_settings(tmp_path):
+    s = small_game(smallgames.kuhn_flat(), kernel.KUHN, seed=4)
+    s.dcfr, s.linear = (1.5, 0.0, 2.0), True
+    s.run(10_000, chunks=1)
+    s.save(tmp_path, settings={})
+    t = small_game(smallgames.kuhn_flat(), kernel.KUHN)
+    meta = t.load(tmp_path)
+    assert (t.dcfr, t.linear, meta["dcfr"]) == ((1.5, 0.0, 2.0), True, [1.5, 0.0, 2.0])
+    np.testing.assert_array_equal(t.average(), s.average())
